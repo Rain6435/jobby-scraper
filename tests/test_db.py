@@ -497,6 +497,61 @@ def test_write_jobs_scoped_deletes_job_locations_for_its_companies_only(tmp_path
     assert location_job_ids == {"acme:2", "beta:1"}
 
 
+def test_write_jobs_scoped_failure_keeps_the_old_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A write that breaks partway must leave every job old or new, never
+    missing: rows are swapped chunk by chunk, and removals come last."""
+    url = f"sqlite:///{tmp_path / 'jobs.db'}"
+    assert write_jobs(url, [job(f"acme:{i}", company="Acme") for i in range(4)], new_ids=set())
+    monkeypatch.setattr(db_module, "_WRITE_CHUNK_SIZE", 2)
+    fresh = [job(f"acme:{i}", title="New", company="Acme") for i in range(1, 5)]
+    real_posted_date = db_module._posted_date
+
+    def fail_in_second_chunk(item: Job) -> str | None:
+        if item.id == "acme:3":
+            raise RuntimeError("disk full")
+        return real_posted_date(item)
+
+    monkeypatch.setattr(db_module, "_posted_date", fail_in_second_chunk)
+
+    assert not write_jobs(url, fresh, new_ids=set(), scope_companies={"Acme"})
+
+    stored = load_previous(url)
+    assert set(stored) == {"acme:0", "acme:1", "acme:2", "acme:3"}
+    assert {i: j.title for i, j in stored.items()}["acme:1"] == "New"
+    assert stored["acme:3"].locations == ["Montreal"]
+
+
+def test_write_jobs_scoped_replaces_an_id_stored_under_another_company(tmp_path: Path) -> None:
+    """A renamed company keeps its ids; that must not fail the whole write."""
+    url = f"sqlite:///{tmp_path / 'jobs.db'}"
+    assert write_jobs(url, [job("acme:1", company="Acme Inc")], new_ids=set())
+
+    fresh = [job("acme:1", company="Acme"), job("acme:2", company="Acme")]
+    assert write_jobs(url, fresh, new_ids=set(), scope_companies={"Acme"})
+
+    assert {i: j.company for i, j in load_previous(url).items()} == {
+        "acme:1": "Acme",
+        "acme:2": "Acme",
+    }
+
+
+def test_write_jobs_scoped_removes_closed_jobs_across_chunks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"sqlite:///{tmp_path / 'jobs.db'}"
+    old = [job(f"acme:{i}", company="Acme") for i in range(7)]
+    assert write_jobs(url, [*old, job("beta:1", company="Beta")], new_ids=set())
+    monkeypatch.setattr(db_module, "_WRITE_CHUNK_SIZE", 2)
+
+    assert write_jobs(url, old[:1], new_ids=set(), scope_companies={"Acme"})
+
+    assert set(load_previous(url)) == {"acme:0", "beta:1"}
+    with create_engine(url).connect() as conn:
+        assert len(conn.execute(select(job_locations_table)).all()) == 2
+
+
 def test_load_previous_scoped_to_company_names(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'jobs.db'}"
     write_jobs(url, [job("acme:1", company="Acme"), job("beta:1", company="Beta")], new_ids=set())

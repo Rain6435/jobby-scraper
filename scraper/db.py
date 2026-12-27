@@ -47,7 +47,7 @@ import logging
 import os
 import sqlite3
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from itertools import batched
 
@@ -642,6 +642,52 @@ def _insert_in_chunks(engine: Engine, table: Table, rows: Iterable[Mapping[str, 
             conn.execute(table.insert(), list(chunk))
 
 
+def _delete_jobs(conn: Connection, job_ids: list[str]) -> None:
+    """Delete these jobs, child rows first."""
+    conn.execute(job_locations_table.delete().where(job_locations_table.c.job_id.in_(job_ids)))
+    conn.execute(jobs_table.delete().where(jobs_table.c.id.in_(job_ids)))
+
+
+def _replace_jobs(
+    engine: Engine,
+    jobs: list[Job],
+    job_row: Callable[[Job], dict[str, object]],
+    location_ids: Mapping[str, int],
+    scope_companies: set[str],
+) -> None:
+    """Bring scope_companies' stored jobs in line with `jobs`.
+
+    Each chunk swaps old rows for new ones in a single transaction, and jobs
+    that are gone from the boards are removed only after every chunk is in. A
+    failure at any point therefore leaves each job either old or new, never
+    missing. Rows are matched on Job.id, so an id that is already stored (even
+    under another company) is replaced instead of failing the whole write.
+    """
+    for chunk in batched(jobs, _WRITE_CHUNK_SIZE):
+        location_rows = [
+            {"job_id": job.id, "location_id": location_ids[loc], "ordinal": i}
+            for job in chunk
+            for i, loc in enumerate(job.locations)
+        ]
+        with engine.begin() as conn:
+            _delete_jobs(conn, [job.id for job in chunk])
+            conn.execute(jobs_table.insert(), [job_row(job) for job in chunk])
+            if location_rows:
+                conn.execute(job_locations_table.insert(), location_rows)
+
+    current_ids = {job.id for job in jobs}
+    with engine.connect() as conn:
+        stored_ids = conn.execute(
+            select(jobs_table.c.id)
+            .join(companies_table, jobs_table.c.company_id == companies_table.c.id)
+            .where(companies_table.c.name.in_(scope_companies))
+        ).scalars()
+        gone = [job_id for job_id in stored_ids if job_id not in current_ids]
+    for ids in batched(gone, _WRITE_CHUNK_SIZE):
+        with engine.begin() as conn:
+            _delete_jobs(conn, list(ids))
+
+
 def write_jobs(
     database_url: str,
     jobs: list[Job],
@@ -657,8 +703,9 @@ def write_jobs(
     no longer in the pool. This is the original, whole-pool behavior.
 
     scope_companies=<names>: a sharded write (main.py's --shard-size path).
-    Only jobs/job_locations rows belonging to those companies are deleted
-    before reinserting `jobs` — company/source/location lookup rows are
+    Only jobs/job_locations rows belonging to those companies are replaced,
+    and old rows go only once their replacements are in (_replace_jobs) —
+    company/source/location lookup rows are
     left alone (get_or_create semantics: looked up or inserted, never
     deleted), since a scoped write only knows about its own shard's
     content and wiping those shared lookup tables would break FK
@@ -668,8 +715,8 @@ def write_jobs(
     deleted with nothing to replace them, same "job leaves the pool once a
     scrape no longer lists it" contract as the whole-pool path.
 
-    The delete, the company/source/location lookups, and the jobs/
-    job_locations inserts each run in their own short transaction rather
+    For a whole-pool write, the delete, the company/source/location lookups,
+    and the jobs/job_locations inserts each run in their own short transaction rather
     than one transaction spanning the whole write (the inserts are further
     split into _WRITE_CHUNK_SIZE-row batches, each its own transaction) —
     a full unscoped write is tens of thousands of rows, and holding a
@@ -720,32 +767,17 @@ def write_jobs(
             )
         unique_jobs = list(by_id.values())
 
-        stage = "delete"
-        with engine.begin() as conn:
-            # Child-to-parent delete order (job_locations -> jobs[-> locations/
-            # companies/sources when unscoped]) to respect FK constraints on
-            # databases that enforce them.
-            if scope_companies is None:
+        if scope_companies is None:
+            stage = "delete"
+            with engine.begin() as conn:
+                # Child-to-parent delete order (job_locations -> jobs ->
+                # locations/companies/sources) to respect FK constraints on
+                # databases that enforce them.
                 conn.execute(job_locations_table.delete())
                 conn.execute(jobs_table.delete())
                 conn.execute(companies_table.delete())
                 conn.execute(sources_table.delete())
                 conn.execute(locations_table.delete())
-            else:
-                scoped_company_ids = select(companies_table.c.id).where(
-                    companies_table.c.name.in_(scope_companies)
-                )
-                scoped_job_ids = select(jobs_table.c.id).where(
-                    jobs_table.c.company_id.in_(scoped_company_ids)
-                )
-                conn.execute(
-                    job_locations_table.delete().where(
-                        job_locations_table.c.job_id.in_(scoped_job_ids)
-                    )
-                )
-                conn.execute(
-                    jobs_table.delete().where(jobs_table.c.company_id.in_(scoped_company_ids))
-                )
 
         stage = "lookups"
         with engine.begin() as conn:
@@ -792,24 +824,26 @@ def write_jobs(
                         location_names[loc] = job.default_country or None
             location_ids = get_or_create_locations(conn, location_names)
 
-        stage = "insert jobs"
-        if unique_jobs:
-            job_rows = (
-                {
-                    "id": job.id,
-                    "company_id": company_ids[job.company],
-                    "source_id": source_ids[job.source],
-                    "title": job.title,
-                    "url": job.url,
-                    "posted_date": _posted_date(job),
-                    "first_seen": job.first_seen,
-                    "description": job.description,
-                    "role_summary": job.role_summary,
-                    "is_new": job.id in new_ids,
-                }
-                for job in unique_jobs
-            )
-            _insert_in_chunks(engine, jobs_table, job_rows)
+        def job_row(job: Job) -> dict[str, object]:
+            return {
+                "id": job.id,
+                "company_id": company_ids[job.company],
+                "source_id": source_ids[job.source],
+                "title": job.title,
+                "url": job.url,
+                "posted_date": _posted_date(job),
+                "first_seen": job.first_seen,
+                "description": job.description,
+                "role_summary": job.role_summary,
+                "is_new": job.id in new_ids,
+            }
+
+        if scope_companies is not None:
+            stage = "replace jobs"
+            _replace_jobs(engine, unique_jobs, job_row, location_ids, scope_companies)
+        elif unique_jobs:
+            stage = "insert jobs"
+            _insert_in_chunks(engine, jobs_table, map(job_row, unique_jobs))
 
             stage = "insert job_locations"
             location_rows = (

@@ -1031,6 +1031,38 @@ def test_company_stalling_past_every_requeue_keeps_its_previous_jobs(tmp_path: P
     time.sleep(2.5)  # let the abandoned background attempt actually finish
 
 
+def test_unreachable_company_does_not_lose_its_shard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression test for prod, December 2026: with --shard-size, a failed
+    company's carried-forward jobs were inserted again while still stored. The
+    primary key rejected them and every other company in the shard lost its
+    results too, after their old rows had already been deleted."""
+    monkeypatch.setattr(time, "sleep", _noop_sleep)
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": n, "board": "stub"} for n in ("Acme", "Down", "Gamma")],
+        jobs_by_company={
+            "Acme": [job("Acme", "acme:1"), job("Acme", "acme:2")],
+            "Down": [job("Down", "down:1")],
+            "Gamma": [job("Gamma", "gamma:1")],
+        },
+    )
+    assert main_module.run(database=db_url, deps=deps, shard_size=2) == 0
+
+    class DownScraper(BaseScraper):
+        def fetch_jobs(self) -> list[Job]:
+            if self.company["name"] == "Down":
+                raise RuntimeError("503 from the board")
+            return jobs_by_company_state[self.company["name"]]
+
+    deps.scrapers = {"stub": DownScraper}
+    jobs_by_company_state["Acme"] = [job("Acme", "acme:2"), job("Acme", "acme:3")]
+
+    assert main_module.run(database=db_url, deps=deps, shard_size=2) == 0
+    assert db_job_ids(db_url) == {"acme:2", "acme:3", "down:1", "gamma:1"}
+
+
 def test_main_calls_os_exit_not_sys_exit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """main() must call os._exit(), not sys.exit() — a requeued/abandoned
     company (see _scrape_companies) can leave a non-daemon worker thread

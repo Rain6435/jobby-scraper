@@ -680,7 +680,14 @@ def _run_batch(
     # for that company (e.g. its very first successful scrape hasn't landed
     # yet), which would otherwise delete rows this run never confirmed
     # anything about.
+    #
+    # Their carried-forward jobs must stay out of the rows too, not only out of
+    # the scope: nothing deletes them, so inserting them again broke the primary
+    # key and lost the whole shard. In December 2026 that was about 7 shards in 8,
+    # since almost every shard has a company that can't be reached.
     write_scope = shard_scope - failed_names if shard_scope is not None else None
+    if write_scope is not None and failed_names:
+        full_current = [j for j in full_current if j.company not in failed_names]
     assert database is not None  # guaranteed by the --database-required check above
     write_succeeded = False
     write_attempts = 5
