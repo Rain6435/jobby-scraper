@@ -67,12 +67,26 @@ class BambooHRScraper(BaseScraper):
         session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
+        list_url = LIST_URL.format(company=subdomain)
+
+        def fetch_list() -> requests.Response:
+            # A BambooHR account that no longer exists redirects its careers
+            # list to the bamboohr.com home page (Catholic Centre for
+            # Immigrants Ottawa, December 2026). Followed, that is a 200 with
+            # ~700 KB of HTML, which read as "not JSON" and was retried for
+            # nothing. Say what it is instead.
+            resp = session.get(list_url, timeout=TIMEOUT, allow_redirects=False)
+            if resp.is_redirect:
+                target = resp.headers.get("Location", "")
+                raise RuntimeError(
+                    f"BambooHR account {subdomain!r} no longer serves a careers list "
+                    f"(redirects to {target or '?'})"
+                )
+            return resp
+
         body = cast(
             BambooHrListResponse,
-            get_json_with_retry(
-                lambda: session.get(LIST_URL.format(company=subdomain), timeout=TIMEOUT),
-                f"{self.name} job list",
-            ),
+            get_json_with_retry(fetch_list, f"{self.name} job list"),
         )
         results = body.get("result", [])
         log.debug("%s: %d listings returned", self.name, len(results))

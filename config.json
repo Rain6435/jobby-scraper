@@ -6093,7 +6093,8 @@
       "board": "bamboohr",
       "company": "cciottawa",
       "blurb": "Non-profit organization in Ottawa delivering settlement, housing, language, and community integration support for immigrants and refugees.",
-      "logo": "data/logos/catholic-centre-for-immigrants-ottawa.svg"
+      "logo": "data/logos/catholic-centre-for-immigrants-ottawa.svg",
+      "disabled": "BambooHR account is gone: careers list redirects to bamboohr.com (issue #15, Dec 2026). Jobs are now posted on CareerBeacon, which has no supported board"
     },
     {
       "name": "CDPQ",
