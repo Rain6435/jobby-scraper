@@ -151,8 +151,10 @@ class BloombergScraper(BaseScraper):
                 resp = session.get(req_url, params=params, timeout=TIMEOUT)
                 resp.raise_for_status()
             except requests.RequestException as e:
-                log.warning("Failed to fetch jobs from %s at offset %d: %s", req_url, offset, e)
-                break
+                # Raised, not swallowed: a partial list would delete the rest.
+                raise RuntimeError(
+                    f"failed to fetch jobs from {req_url} at offset {offset}: {e}"
+                ) from e
 
             parser = _AvatureHTMLParser(base_url)
             parser.feed(resp.text)

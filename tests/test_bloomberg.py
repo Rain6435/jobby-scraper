@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+import requests
 import responses
 from requests import PreparedRequest
 
@@ -270,8 +272,8 @@ def test_fetch_jobs_network_error() -> None:
 
     company: BloombergConfig = {"name": "Bloomberg", "board": "bloomberg"}
     scraper = BloombergScraper(company)
-    jobs = scraper.fetch_jobs()
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()
 
 
 @responses.activate
@@ -319,3 +321,20 @@ def test_fetch_jobs_lululemon_style() -> None:
     assert jobs[0].id == "lululemon:63919"
     assert jobs[0].title == "Guest Experience Lead"
     assert jobs[0].location == "Boston, Massachusetts, United States"
+
+
+@responses.activate
+def test_fetch_jobs_later_page_error_raises() -> None:
+    responses.get(
+        "https://bloomberg.avature.net/careers/SearchJobs?jobOffset=0",
+        body=SAMPLE_BLOOMBERG_HTML_PAGE_1,
+        status=200,
+        content_type="text/html",
+    )
+    responses.get(
+        "https://bloomberg.avature.net/careers/SearchJobs?jobOffset=2",
+        body=requests.ConnectionError("reset"),
+    )
+    company: BloombergConfig = {"name": "Bloomberg", "board": "bloomberg", "max_pages": 5}
+    with pytest.raises(RuntimeError, match="offset 2"):
+        BloombergScraper(company).fetch_jobs()

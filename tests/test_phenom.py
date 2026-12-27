@@ -1,5 +1,7 @@
 import json
 
+import pytest
+import requests
 import responses
 
 from scraper.boards.phenom import (
@@ -276,3 +278,47 @@ def test_fetch_jobs_with_details():
     assert len(jobs) == 2
     assert "Exciting Security Role" in jobs[0].description
     assert "Exciting Security Role" in jobs[1].description
+
+
+@responses.activate
+def test_first_page_error_raises():
+    responses.add(
+        responses.GET,
+        "https://jobs.bell.ca/ca/en/search-results",
+        body=requests.ConnectionError("reset"),
+    )
+    with pytest.raises(RuntimeError, match="offset=0"):
+        PhenomScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_page_without_ddo_raises():
+    responses.add(
+        responses.GET,
+        "https://jobs.bell.ca/ca/en/search-results",
+        body="<html>maintenance</html>",
+    )
+    with pytest.raises(RuntimeError, match="phApp.ddo"):
+        PhenomScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_later_page_error_raises():
+    page1_ddo = {
+        "eagerLoadRefineSearch": {
+            "totalHits": 15,
+            "data": {"jobs": [{"jobId": f"job-{i}", "title": f"Engineer {i}"} for i in range(10)]},
+        }
+    }
+    responses.add(
+        responses.GET,
+        "https://jobs.bell.ca/ca/en/search-results",
+        body=f"phApp.ddo = {json.dumps(page1_ddo)}; phApp",
+    )
+    responses.add(
+        responses.GET,
+        "https://jobs.bell.ca/ca/en/search-results?from=10&s=1",
+        body=requests.ConnectionError("reset"),
+    )
+    with pytest.raises(RuntimeError, match="offset=10"):
+        PhenomScraper(COMPANY).fetch_jobs()

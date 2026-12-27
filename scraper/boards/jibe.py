@@ -28,6 +28,9 @@ from scraper.models import Job
 from scraper.text import html_to_text
 
 TIMEOUT = 25
+# Connect timeout kept short: a Jibe host that refuses connections (several did
+# in every run of December 2026, issue #14) then fails in seconds, not minutes.
+CONNECT_TIMEOUT = 8
 DEFAULT_PAGE_SIZE = 100
 DEFAULT_MAX_PAGES = 50
 
@@ -136,15 +139,15 @@ class JibeScraper(BaseScraper):
             }
             log.debug("%s: fetching Jibe page %d (%s)", self.name, page, api_url)
             try:
-                resp = session.get(api_url, params=params, timeout=TIMEOUT)
+                resp = session.get(api_url, params=params, timeout=(CONNECT_TIMEOUT, TIMEOUT))
                 resp.raise_for_status()
                 payload = cast(JibeApiResponse, resp.json())
             except RequestException as exc:
-                log.warning("%s: network error fetching Jibe page %d: %s", self.name, page, exc)
-                break
+                # Raised, not swallowed: returning a partial (or empty) list
+                # would look like "these postings closed" and delete them.
+                raise RuntimeError(f"network error fetching Jibe page {page}: {exc}") from exc
             except ValueError as exc:
-                log.warning("%s: failed parsing JSON from Jibe page %d: %s", self.name, page, exc)
-                break
+                raise RuntimeError(f"unreadable JSON on Jibe page {page}: {exc}") from exc
 
             raw_jobs = payload.get("jobs") or []
             if not raw_jobs:

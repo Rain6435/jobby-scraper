@@ -1,9 +1,11 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
+import requests
 import responses
 
-from scraper.boards.reliefweb import ReliefwebScraper
+from scraper.boards.reliefweb import RESULTS_PER_PAGE, ReliefwebScraper
 from scraper.config_types import ReliefwebConfig
 
 COMPANY: ReliefwebConfig = {
@@ -77,3 +79,34 @@ def test_falls_back_to_company_name_when_source_missing() -> None:
     assert jobs[0].company == "ReliefWeb"
     assert jobs[0].location == "Jordan"
     assert jobs[0].posted_days is None
+
+
+@responses.activate
+def test_first_page_error_raises() -> None:
+    responses.get(API, body=requests.ConnectionError("reset"))
+    with pytest.raises(RuntimeError, match="page=1"):
+        ReliefwebScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_later_page_error_raises() -> None:
+    full_page = {
+        "data": [
+            {
+                "id": f"rw-{i}",
+                "fields": {"title": f"Job {i}", "url": f"https://reliefweb.int/job/{i}"},
+            }
+            for i in range(RESULTS_PER_PAGE)
+        ]
+    }
+    responses.get(API, json=full_page)
+    responses.get(API, body=requests.ConnectionError("reset"))
+    with pytest.raises(RuntimeError, match="page=2"):
+        ReliefwebScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_missing_appname_raises_instead_of_returning_nothing() -> None:
+    responses.get(API, status=403)
+    with pytest.raises(RuntimeError, match="appname"):
+        ReliefwebScraper(COMPANY).fetch_jobs()

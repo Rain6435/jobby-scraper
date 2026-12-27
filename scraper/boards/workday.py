@@ -39,17 +39,32 @@ endpoint 404s with "not found: Job_Posting_Anchor_ID=…" — i.e. the list/
 search index and the actual posting store have drifted apart tenant-side.
 There's no valid detail to ever fetch for these, so postings with no title
 are skipped before attempting one.
+
+Cloudflare security check (December 2026): most wd1/wd3/wd5 tenants now and
+then answer 429 with Cloudflare's "Security Check" HTML page instead of JSON.
+It follows the Workday data centre in the host name (wd1, wd5, ...), not the
+company. So every request goes through a per-data-centre gate: at most
+SCRAPER_WORKDAY_DC_CONCURRENCY requests at once to one data centre (default
+8), and once a data centre answers with the security check, every company on
+it fails fast for SCRAPER_WORKDAY_DC_COOLDOWN_S seconds (default 600) instead
+of each one retrying into it. A company that fails this way keeps its stored
+postings, like any other failure. An ordinary 429 (JSON, no challenge page) is
+still retried, honouring Retry-After.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
+import threading
+import time
+from dataclasses import dataclass, field
 from typing import NotRequired, TypedDict, cast
 
 import requests
 
-from scraper.boards.base import BaseScraper, make_session
+from scraper.boards.base import RETRY_STATUSES, BaseScraper, make_session
 from scraper.config_types import WorkdayConfig
 from scraper.models import Job
 from scraper.text import html_to_text
@@ -62,6 +77,129 @@ log = logging.getLogger("scraper.workday")
 
 _POSTED_RE = re.compile(r"(\d+)\+?\s+days?\s+ago", re.IGNORECASE)
 _MULTI_LOC_RE = re.compile(r"^\d+\s+locations$", re.IGNORECASE)
+_DATA_CENTRE_RE = re.compile(r"\.(wd\d+)\.myworkdayjobs\.com", re.IGNORECASE)
+_HOST_RE = re.compile(r"^[a-z]+://([^/]+)", re.IGNORECASE)
+
+# Ordinary (non-challenge) 429s: attempts in all, and the wait when the answer
+# gives no Retry-After.
+RATE_LIMIT_ATTEMPTS = 4
+RATE_LIMIT_DEFAULT_WAIT_S = 3.0
+RATE_LIMIT_MAX_WAIT_S = 30.0
+
+
+def _env_number(name: str, default: float) -> float:
+    try:
+        value = float(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+class WorkdaySecurityCheck(RuntimeError):
+    """A Workday data centre answered with Cloudflare's security check page."""
+
+
+@dataclass
+class _DataCentreGate:
+    slots: threading.BoundedSemaphore
+    paused_until: float = 0.0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+_gates: dict[str, _DataCentreGate] = {}
+_gates_lock = threading.Lock()
+
+
+def data_centre(url: str) -> str:
+    """ "wd5" for https://acme.wd5.myworkdayjobs.com/..., else the host itself."""
+    match = _DATA_CENTRE_RE.search(url)
+    if match:
+        return match.group(1).lower()
+    host = _HOST_RE.match(url)
+    return host.group(1).lower() if host else url
+
+
+def _gate(dc: str) -> _DataCentreGate:
+    with _gates_lock:
+        gate = _gates.get(dc)
+        if gate is None:
+            limit = int(_env_number("SCRAPER_WORKDAY_DC_CONCURRENCY", 8))
+            gate = _DataCentreGate(threading.BoundedSemaphore(limit))
+            _gates[dc] = gate
+        return gate
+
+
+def reset_data_centre_gates() -> None:
+    """Forget every gate and pause (tests; a long-lived process between runs)."""
+    with _gates_lock:
+        _gates.clear()
+
+
+def is_security_check(resp: requests.Response) -> bool:
+    """True for Cloudflare's challenge page, as opposed to an ordinary 429."""
+    if resp.status_code not in (403, 429, 503):
+        return False
+    if "application/json" in resp.headers.get("Content-Type", ""):
+        return False
+    head = resp.text[:4000].lower()
+    return (
+        "cloudflare" in resp.headers.get("Server", "").lower()
+        or "security check" in head
+        or "just a moment" in head
+        or "challenge-platform" in head
+    )
+
+
+def _retry_after_s(resp: requests.Response) -> float:
+    try:
+        wait = float(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        wait = RATE_LIMIT_DEFAULT_WAIT_S
+    return min(max(wait, 0.0), RATE_LIMIT_MAX_WAIT_S)
+
+
+def gated_request(
+    session: requests.Session,
+    method: str,
+    url: str,
+    *,
+    timeout: float,
+    json: dict[str, str | int | dict[str, str]] | None = None,
+) -> requests.Response:
+    """session.request() through this URL's data-centre gate (see module docstring)."""
+    dc = data_centre(url)
+    gate = _gate(dc)
+    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+        remaining = gate.paused_until - time.monotonic()
+        if remaining > 0:
+            raise WorkdaySecurityCheck(
+                f"Workday {dc} paused after a Cloudflare security check ({remaining:.0f}s left)"
+            )
+        with gate.slots:
+            resp = session.request(method, url, json=json, timeout=timeout)
+        if is_security_check(resp):
+            cooldown = _env_number("SCRAPER_WORKDAY_DC_COOLDOWN_S", 600)
+            with gate.lock:
+                first = gate.paused_until <= time.monotonic()
+                gate.paused_until = max(gate.paused_until, time.monotonic() + cooldown)
+            if first:
+                log.warning(
+                    "Workday %s answered with a Cloudflare security check (HTTP %d) — "
+                    "pausing every company on %s for %.0fs",
+                    dc,
+                    resp.status_code,
+                    dc,
+                    cooldown,
+                )
+            raise WorkdaySecurityCheck(
+                f"Workday {dc} answered with a Cloudflare security check (HTTP {resp.status_code})"
+            )
+        if resp.status_code != 429 or attempt == RATE_LIMIT_ATTEMPTS:
+            return resp
+        wait = _retry_after_s(resp)
+        log.debug("%s: HTTP 429 (attempt %d), waiting %.1fs", url, attempt, wait)
+        time.sleep(wait)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 class WorkdayJobPosting(TypedDict):
@@ -115,12 +253,16 @@ class WorkdayScraper(BaseScraper):
         postings: list[WorkdayJobPosting] = []
         offset = 0
         total = None
-        session = make_session()
+        # 429 is left out of the adapter's retries: gated_request() handles it,
+        # telling a security check apart from an ordinary rate limit.
+        session = make_session(tuple(c for c in RETRY_STATUSES if c != 429))
         session.headers.update({"Accept": "application/json"})
 
         while total is None or (offset < total and len(postings) < MAX_JOBS):
             log.debug("%s: fetching offset=%d", self.name, offset)
-            resp = session.post(
+            resp = gated_request(
+                session,
+                "POST",
                 url,
                 json={
                     "appliedFacets": {},
@@ -228,7 +370,7 @@ class WorkdayScraper(BaseScraper):
         """
         fallback_locations = [locations_text] if locations_text else []
         try:
-            resp = session.get(f"{detail_base}{external_path}", timeout=TIMEOUT)
+            resp = gated_request(session, "GET", f"{detail_base}{external_path}", timeout=TIMEOUT)
             resp.raise_for_status()
             detail: WorkdayJobDetailResponse = resp.json()
             info = detail.get("jobPostingInfo", {})
@@ -240,6 +382,10 @@ class WorkdayScraper(BaseScraper):
             description = html_to_text(info.get("jobDescription", ""))
             posted_on = info.get("postedOn", "").strip()
             return locations, description, posted_on
+        except WorkdaySecurityCheck:
+            # Fail the company (keeping its stored postings) rather than store
+            # new jobs with an empty description that the cache then keeps.
+            raise
         except Exception:
             log.warning("Detail fetch failed for %s%s", detail_base, external_path)
             return fallback_locations, "", ""

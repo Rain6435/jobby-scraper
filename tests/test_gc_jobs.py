@@ -1,3 +1,5 @@
+import pytest
+import requests
 import responses
 
 from scraper.boards.gc_jobs import (
@@ -265,8 +267,8 @@ def test_fetch_jobs_network_error() -> None:
     responses.get(f"{BASE_URL}?toggleLanguage=en", status=500)
 
     scraper = GCJobsScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()
 
 
 SAMPLE_TRANSITION_HTML = """
@@ -329,3 +331,25 @@ def test_fetch_jobs_with_transition_page() -> None:
     j2 = jobs[1]
     assert j2.url == f"{POSTER_URL}?poster=2458193&toggleLanguage=en"
     assert "Parks Canada regular job detail" in j2.description
+
+
+@responses.activate
+def test_fetch_jobs_later_page_error_raises() -> None:
+    page1_with_more = """
+    <ul class="searchResultTab">
+        <li class="searchResultTabSelected">
+            <a class="searchJobTabAnchor">Jobs open to the public (25)</a>
+        </li>
+    </ul>
+    <li class="searchResult">
+        <div><strong><a href="/psrs-srfp/applicant/page1800?poster=2459537">Job 1</a></strong></div>
+    </li>
+    """
+    _mock_session_handshake(page1_body=page1_with_more)
+    responses.get(
+        f"{BASE_URL}?requestedPage=2&tab=1&log=false&isSecondPartOfPage=1",
+        body=requests.ConnectionError("reset"),
+    )
+    scraper = GCJobsScraper({"name": "Government of Canada", "board": "gc_jobs", "max_pages": 2})
+    with pytest.raises(RuntimeError, match="page 2"):
+        scraper.fetch_jobs()

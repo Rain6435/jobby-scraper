@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import threading
 import time
@@ -1200,3 +1201,62 @@ def test_abandoned_straggler_discards_late_result() -> None:
     assert len(results) == 1
     assert results[0] is not None
     assert [j.id for j in results[0]] == ["fresh:1"]
+
+
+def test_disabled_company_is_skipped_and_its_jobs_removed_in_a_sharded_run(
+    tmp_path: Path,
+) -> None:
+    companies: list[CompanyConfig] = [
+        {"name": n, "board": "stub"} for n in ("Acme", "Gone", "Gamma")
+    ]
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=companies,
+        jobs_by_company={
+            "Acme": [job("Acme", "acme:1")],
+            "Gone": [job("Gone", "gone:1")],
+            "Gamma": [job("Gamma", "gamma:1")],
+        },
+    )
+    assert main_module.run(database=db_url, deps=deps, shard_size=1) == 0
+    assert db_job_ids(db_url) == {"acme:1", "gone:1", "gamma:1"}
+
+    class NoGoneScraper(BaseScraper):
+        def fetch_jobs(self) -> list[Job]:
+            assert self.company["name"] != "Gone", "a disabled company was scraped"
+            return jobs_by_company_state[self.company["name"]]
+
+    deps.scrapers = {"stub": NoGoneScraper}
+    companies[1]["disabled"] = "board answers 404"
+    write_config(deps.config_path, companies)
+
+    assert main_module.run(database=db_url, deps=deps, shard_size=1) == 0
+    assert db_job_ids(db_url) == {"acme:1", "gamma:1"}
+
+
+def test_disabled_company_still_runs_with_company_flag(tmp_path: Path) -> None:
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": "Gone", "board": "stub", "disabled": "board answers 404"}],
+        jobs_by_company={"Gone": [job("Gone", "gone:1")]},
+    )
+    assert main_module.run(database=db_url, deps=deps, company="Gone") == 0
+    assert db_job_ids(db_url) == {"gone:1"}
+
+
+def test_company_dropping_to_zero_jobs_is_warned_about(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": "Acme", "board": "stub"}, {"name": "Beta", "board": "stub"}],
+        jobs_by_company={"Acme": [job("Acme", "acme:1")], "Beta": [job("Beta", "beta:1")]},
+    )
+    assert main_module.run(database=db_url, deps=deps) == 0
+
+    jobs_by_company_state["Acme"] = []
+    with caplog.at_level(logging.INFO, logger="scraper"):
+        assert main_module.run(database=db_url, deps=deps) == 0
+
+    assert "Acme: 0 jobs this run, 1 stored before" in caplog.text
+    assert 'ZERO_JOB_COMPANIES ["Acme"]' in caplog.text

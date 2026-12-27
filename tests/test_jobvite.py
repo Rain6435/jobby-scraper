@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import responses
 
-from scraper.boards.jobvite import JobviteScraper
+from scraper.boards.jobvite import JobviteScraper, strip_invalid_xml_chars
 from scraper.config_types import JobviteConfig
 
 COMPANY: JobviteConfig = {
@@ -72,3 +72,29 @@ def test_handles_multiline_locations_and_missing_date() -> None:
     assert jobs[0].locations == ["New York, NY", "San Francisco, CA"]
     assert jobs[0].posted_days is None
     assert jobs[0].posted_on == ""
+
+
+@responses.activate
+def test_invalid_character_reference_does_not_reject_the_feed() -> None:
+    # Nutanix's feed carried one reference XML 1.0 forbids, deep in a
+    # description; ElementTree then rejected all of it.
+    body = xml_body("""
+        <job>
+            <id>a1</id>
+            <title>Engineer&#x1F; II</title>
+            <location>San Jose, CA</location>
+            <detail-url>https://jobs.jobvite.com/nutanix/job/a1</detail-url>
+            <description>Team &#55357; and &#8; &amp; &#233;quipe\x01</description>
+        </job>
+    """)
+    responses.get(API, body=body, content_type="application/xml")
+
+    jobs = JobviteScraper(COMPANY).fetch_jobs()
+
+    assert [j.title for j in jobs] == ["Engineer II"]
+    assert "& équipe" in jobs[0].description
+
+
+def test_strip_invalid_xml_chars_keeps_valid_references() -> None:
+    raw = b"<a>&#x41;&#66;&#x0;&#xFFFE;&#X1F600;&#xD800;\x0b</a>"
+    assert strip_invalid_xml_chars(raw) == b"<a>&#x41;&#66;&#X1F600;</a>"

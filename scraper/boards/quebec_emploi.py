@@ -215,8 +215,8 @@ class QuebecEmploiScraper(BaseScraper):
                 resp.raise_for_status()
                 data = cast(dict[str, object], resp.json())
             except (requests.RequestException, ValueError) as e:
-                log.warning("Quebec emploi request failed on page %d: %s", page, e)
-                break
+                # Raised, not swallowed: a partial list would delete the rest.
+                raise RuntimeError(f"Quebec emploi request failed on page {page}: {e}") from e
 
             items_raw = data.get("items")
             if not isinstance(items_raw, list) or not items_raw:

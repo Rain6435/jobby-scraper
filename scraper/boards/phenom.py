@@ -142,15 +142,14 @@ class PhenomScraper(BaseScraper):
             resp.raise_for_status()
             ddo = extract_ddo(resp.text)
             if not ddo:
-                log.warning("%s: no phApp.ddo found at offset=%d", self.name, offset)
-                return 0, []
+                raise RuntimeError(f"no phApp.ddo found at offset={offset}")
             refine = ddo.get("eagerLoadRefineSearch") or {}
             total_hits = int(refine.get("totalHits") or 0)
             raw_jobs = (refine.get("data") or {}).get("jobs") or []
             return total_hits, raw_jobs
         except RequestException as exc:
-            log.warning("%s: error fetching page offset=%d: %s", self.name, offset, exc)
-            return 0, []
+            # Raised, not swallowed: an empty page would delete its postings.
+            raise RuntimeError(f"error fetching page offset={offset}: {exc}") from exc
 
     def _fetch_detail_description(self, portal_url: str, job_id: str, fallback: str) -> str:
         """Fetch the full job description from the individual job detail page."""

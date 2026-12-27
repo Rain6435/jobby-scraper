@@ -110,7 +110,7 @@ A board is one Python module in [`scraper/boards/`](https://github.com/Rain6435/
 - **Store everything.** Do not filter by title, keyword, location or age. Filtering belongs to consumers.
 - **Do not truncate descriptions.** Call `html_to_text(html)` without `max_chars`.
 - **Prefer list-only.** If the list endpoint carries the description, use it and make no per-job requests.
-- **Raise on total failure.** If the board is unreachable, let the exception propagate. `main.py` catches it, logs it, and carries that company's previous jobs forward. Returning `[]` instead would tell the pipeline the company has no openings and delete its jobs.
+- **Raise on total failure.** If the board is unreachable, let the exception propagate. `main.py` catches it, logs it, and carries that company's previous jobs forward. Returning `[]` instead would tell the pipeline the company has no openings and delete its jobs. The same goes for a later page: a failed page 3 must raise, not end the list early. Only a single job's detail request may fall back quietly.
 - **Fill `posted_days`** when the board exposes a date. If it does not, leave it `None`; consumers fall back to `first_seen`.
 - **Keep it strictly typed.** CI runs `pyright --strict` and rejects any `Any` or `type: ignore` in `scraper/` and `tests/`. Describe API responses with `TypedDict`.
 

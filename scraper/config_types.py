@@ -26,6 +26,9 @@ class CompanyConfig(TypedDict):
     default_country: NotRequired[str]
     # Relative path to unified company SVG logo file (e.g. "data/logos/apple.svg")
     logo: NotRequired[str]
+    # Why this company is skipped by full runs (board gone, blocked, ...).
+    # Present and non-empty means disabled; --company still scrapes it.
+    disabled: NotRequired[str]
 
 
 class WorkdayConfig(CompanyConfig):

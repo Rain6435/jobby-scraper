@@ -17,7 +17,7 @@ from typing import NotRequired, TypedDict, cast
 
 import requests
 
-from scraper.boards.base import BaseScraper, make_session
+from scraper.boards.base import BaseScraper, get_json_with_retry, make_session
 from scraper.config_types import BambooHrConfig
 from scraper.models import Job
 from scraper.text import html_to_text
@@ -67,9 +67,13 @@ class BambooHRScraper(BaseScraper):
         session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
-        resp = session.get(LIST_URL.format(company=subdomain), timeout=TIMEOUT)
-        resp.raise_for_status()
-        body: BambooHrListResponse = resp.json()
+        body = cast(
+            BambooHrListResponse,
+            get_json_with_retry(
+                lambda: session.get(LIST_URL.format(company=subdomain), timeout=TIMEOUT),
+                f"{self.name} job list",
+            ),
+        )
         results = body.get("result", [])
         log.debug("%s: %d listings returned", self.name, len(results))
 

@@ -1,5 +1,7 @@
+import pytest
 import responses
 
+from scraper.boards import base
 from scraper.boards.bamboohr import BambooHRScraper
 from scraper.config_types import BambooHrConfig
 from scraper.models import Job
@@ -146,3 +148,22 @@ def test_fetches_detail_for_job_not_in_previous_snapshot() -> None:
     jobs = BambooHRScraper(COMPANY, previous={}).fetch_jobs()
 
     assert jobs[0].description == "Freshly fetched."
+
+
+@responses.activate
+def test_retries_once_when_list_answer_is_not_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(base, "NON_JSON_RETRY_DELAY_S", 0)
+    responses.get(LIST_URL, body="", status=200)
+    responses.get(LIST_URL, json={"result": []})
+
+    assert BambooHRScraper(COMPANY).fetch_jobs() == []
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_non_json_list_answer_raises_with_what_came_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(base, "NON_JSON_RETRY_DELAY_S", 0)
+    responses.get(LIST_URL, body="<html>busy</html>", status=200, content_type="text/html")
+
+    with pytest.raises(ValueError, match=r"not JSON after 2 attempts: HTTP 200, text/html.*busy"):
+        BambooHRScraper(COMPANY).fetch_jobs()

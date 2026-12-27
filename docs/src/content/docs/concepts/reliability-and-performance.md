@@ -14,11 +14,25 @@ Every board builds its HTTP session with `make_session()` in [`scraper/boards/ba
 - honors a `Retry-After` header;
 - keeps a connection pool of 16, matching the detail-fetch thread pool, so connections are reused.
 
-This is why a Workday tenant returning 429 under load no longer drops that company for the whole run.
+This is why an ordinary 429 or 5xx no longer drops a company for the whole run.
+
+When a 2xx answer is empty or not JSON (seen now and then on Oracle Cloud and BambooHR), `get_json_with_retry()` asks once more after a few seconds, then fails with the status, content type and first characters of what came back.
+
+## Workday's security check
+
+Since December 2026 most Workday tenants on the `wd1`, `wd3` and `wd5` data centres now and then answer 429 with Cloudflare's "Security Check" HTML page instead of JSON. It follows the data centre in the host name, not the company. The Workday board therefore handles 429 itself instead of through `make_session()`:
+
+- At most `SCRAPER_WORKDAY_DC_CONCURRENCY` requests (default 8) go to one data centre at once, across every company on it.
+- When a data centre answers with the security check, the log says so once, and every company on it fails at once for `SCRAPER_WORKDAY_DC_COOLDOWN_S` seconds (default 600) instead of retrying into it. Those companies keep their stored jobs.
+- An ordinary 429 (no challenge page) is retried up to 4 times, honoring `Retry-After`.
+
+Getting around the check is not the goal; this only stops the scraper from making it worse.
 
 ## Failure isolation
 
-Each company's scrape runs inside a broad `try/except` once retries are exhausted. An exception is logged with its traceback, the company is counted as failed, and its previous jobs are kept. Only when **every** company in a batch fails does the batch exit with code 1 without writing, leaving the previous snapshot untouched.
+Each company's scrape runs inside a broad `try/except` once retries are exhausted. An exception is logged with its traceback, the company is counted as failed, and its previous jobs are kept. Every board raises when a list request fails, instead of returning the jobs it had so far: a short or empty list would remove the missing postings.
+
+Each batch logs one `FAILED_COMPANIES [...]` line and one `ZERO_JOB_COMPANIES [...]` line, so you can tell across runs whether failures come together. A company that returns 0 jobs after having jobs stored gets a warning of its own, since a board that moved or changed format usually still answers, just with nothing in it. Only when **every** company in a batch fails does the batch exit with code 1 without writing, leaving the previous snapshot untouched.
 
 ## Concurrency
 

@@ -1,6 +1,7 @@
 import json
 from collections.abc import Mapping, Sequence
 
+import pytest
 import responses
 
 from scraper.boards.apple import (
@@ -106,3 +107,10 @@ def test_passes_filter_parameters() -> None:
     url = responses.calls[0].request.url or ""
     assert "search=compiler" in url
     assert "location=united-states-USA" in url
+
+
+@responses.activate
+def test_page_without_hydration_data_raises() -> None:
+    responses.get(SEARCH_URL, body="<html>maintenance</html>")
+    with pytest.raises(ValueError, match="hydration"):
+        AppleScraper(COMPANY).fetch_jobs()

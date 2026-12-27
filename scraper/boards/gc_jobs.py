@@ -136,8 +136,9 @@ class GCJobsScraper(BaseScraper):
             r1 = session.get(f"{BASE_URL}?toggleLanguage={lang}", timeout=TIMEOUT)
             r1.raise_for_status()
         except requests.RequestException as e:
-            log.warning("Failed to initialize GC Jobs session: %s", e)
-            return []
+            # Every list-request error is raised, not swallowed: an empty or
+            # partial list would delete the postings it didn't return.
+            raise RuntimeError(f"failed to initialize GC Jobs session: {e}") from e
 
         # Step 2: Set internal access state via XMLHttpRequest
         try:
@@ -151,8 +152,7 @@ class GCJobsScraper(BaseScraper):
                 timeout=TIMEOUT,
             )
         except requests.RequestException as e:
-            log.warning("Failed to set GC Jobs access state: %s", e)
-            return []
+            raise RuntimeError(f"failed to set GC Jobs access state: {e}") from e
 
         # Step 3: Fetch page 1 of search results
         try:
@@ -163,8 +163,7 @@ class GCJobsScraper(BaseScraper):
             )
             r3.raise_for_status()
         except requests.RequestException as e:
-            log.warning("Failed to fetch initial GC Jobs results: %s", e)
-            return []
+            raise RuntimeError(f"failed to fetch initial GC Jobs results: {e}") from e
 
         # Determine total page count from open jobs count
         total_pages = 1
@@ -195,8 +194,7 @@ class GCJobsScraper(BaseScraper):
                     break
                 raw_items.extend(items)
             except requests.RequestException as e:
-                log.warning("Failed to fetch GC Jobs page %d: %s", page_num, e)
-                break
+                raise RuntimeError(f"failed to fetch GC Jobs page {page_num}: {e}") from e
 
         # Apply filters (department, location, title)
         dept_filter = (self._gc_config.get("department") or "").strip().lower()

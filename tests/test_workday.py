@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 from typing import TypedDict, cast
 
+import pytest
 import responses
 
 from scraper.boards.workday import (
@@ -11,6 +12,9 @@ from scraper.boards.workday import (
     WorkdayJobPosting,
     WorkdayJobPostingsResponse,
     WorkdayScraper,
+    WorkdaySecurityCheck,
+    data_centre,
+    is_security_check,
     parse_posted_days,
 )
 from scraper.config_types import WorkdayConfig
@@ -367,3 +371,84 @@ def test_skips_dangling_index_entry_even_with_whitespace_only_title() -> None:
 
     assert jobs == []
     assert len(responses.calls) == 1  # list only — no detail fetch attempted
+
+
+CHALLENGE_PAGE = (
+    "<html><title>Security Check</title>Enable JavaScript and cookies to continue</html>"
+)
+OTHER_WD3: WorkdayConfig = {
+    "name": "Other",
+    "board": "workday",
+    "url": "https://other.wd3.myworkdayjobs.com/wday/cxs/other/jobs/jobs",
+}
+WD10: WorkdayConfig = {
+    "name": "Ten",
+    "board": "workday",
+    "url": "https://ten.wd10.myworkdayjobs.com/wday/cxs/ten/jobs/jobs",
+}
+
+
+def test_data_centre_from_url() -> None:
+    assert data_centre(COMPANY["url"]) == "wd3"
+    assert (
+        data_centre("https://nxp.myworkdayjobs.com/wday/cxs/nxp/careers/jobs")
+        == "nxp.myworkdayjobs.com"
+    )
+
+
+@responses.activate
+def test_security_check_fails_company_and_pauses_its_data_centre() -> None:
+    responses.add(
+        responses.POST,
+        COMPANY["url"],
+        body=CHALLENGE_PAGE,
+        status=429,
+        headers={"Server": "cloudflare"},
+        content_type="text/html",
+    )
+    with pytest.raises(WorkdaySecurityCheck, match="security check"):
+        WorkdayScraper(COMPANY).fetch_jobs()
+    assert len(responses.calls) == 1  # not retried into the check
+
+    # Another company on wd3 fails at once, without a request.
+    with pytest.raises(WorkdaySecurityCheck, match="paused"):
+        WorkdayScraper(OTHER_WD3).fetch_jobs()
+    assert len(responses.calls) == 1
+
+    # A company on another data centre is unaffected.
+    responses.add(responses.POST, WD10["url"], json={"total": 0, "jobPostings": []})
+    assert WorkdayScraper(WD10).fetch_jobs() == []
+
+
+@responses.activate
+def test_security_check_on_a_detail_page_fails_the_company() -> None:
+    responses.add(responses.POST, COMPANY["url"], json={"total": 1, "jobPostings": [posting()]})
+    responses.add(
+        responses.GET, DETAIL_RE, body=CHALLENGE_PAGE, status=429, content_type="text/html"
+    )
+    with pytest.raises(WorkdaySecurityCheck):
+        WorkdayScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_ordinary_429_is_retried_after_retry_after() -> None:
+    responses.add(
+        responses.POST,
+        COMPANY["url"],
+        json={"error": "slow down"},
+        status=429,
+        headers={"Retry-After": "0"},
+    )
+    responses.add(responses.POST, COMPANY["url"], json={"total": 0, "jobPostings": []})
+    assert WorkdayScraper(COMPANY).fetch_jobs() == []
+    assert len(responses.calls) == 2
+
+
+def test_is_security_check_ignores_json_429() -> None:
+    import requests
+
+    resp = requests.Response()
+    resp.status_code = 429
+    resp.headers["Content-Type"] = "application/json"
+    resp._content = b'{"error": "Security Check"}'
+    assert not is_security_check(resp)
