@@ -167,3 +167,12 @@ def test_non_json_list_answer_raises_with_what_came_back(monkeypatch: pytest.Mon
 
     with pytest.raises(ValueError, match=r"not JSON after 2 attempts: HTTP 200, text/html.*busy"):
         BambooHRScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_redirect_to_bamboohr_home_page_raises_account_gone() -> None:
+    responses.get(LIST_URL, status=302, headers={"Location": "https://www.bamboohr.com/"})
+
+    with pytest.raises(RuntimeError, match=r"no longer serves a careers list.*www\.bamboohr\.com"):
+        BambooHRScraper(COMPANY).fetch_jobs()
+    assert len(responses.calls) == 1  # not retried
