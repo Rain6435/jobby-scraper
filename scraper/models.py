@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from scraper.posting_clean import clean_posting_text
+
 
 # slots=True: no per-instance __dict__. A run holds one Job per posting for
 # both the previous and current snapshot (tens of thousands each), so the
@@ -26,7 +28,7 @@ class Job:
     # only from a live scrape, so recomputing it for a carried-over job
     # yields None and silently erases a date that was already correct.
     posted_date: str | None = None
-    description: str = ""  # plain-text posting body, HTML stripped, truncated
+    description: str = ""  # plain-text posting body (cleaned in __post_init__), not truncated
     role_summary: str = ""  # 1-2 sentence AI summary of this specific posting
     company_blurb: str = ""  # short AI blurb about the company, from config.json
     company_logo: str = ""  # path to unified company SVG logo file, from config.json
@@ -43,3 +45,8 @@ class Job:
     # employer (e.g. DaVita is US-only, Home Depot Canada is CA-only);
     # "" (the default) means no fallback, same as every other board.
     default_country: str = ""
+
+    def __post_init__(self) -> None:
+        # One place for every board and link parser, including the ones that take a
+        # board's "plain" field and rows carried over from an earlier run.
+        self.description = clean_posting_text(self.description)
