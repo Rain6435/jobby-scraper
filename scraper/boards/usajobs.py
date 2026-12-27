@@ -85,8 +85,9 @@ class UsajobsScraper(BaseScraper):
         api_key = os.environ.get("USAJOBS_API_KEY")
         user_agent = os.environ.get("USAJOBS_USER_AGENT")
         if not api_key or not user_agent:
-            log.warning("%s: USAJOBS_API_KEY/USAJOBS_USER_AGENT not set — skipping", self.name)
-            return []
+            # Raised, not "0 jobs": without a key we know nothing, and an empty
+            # list would delete every stored USAJOBS posting.
+            raise RuntimeError("USAJOBS_API_KEY/USAJOBS_USER_AGENT not set")
 
         session = make_session()
         session.headers.update(

@@ -128,16 +128,13 @@ class TikTokScraper(BaseScraper):
 
             raw: object = resp.json()
             if not isinstance(raw, dict):
-                log.warning("%s: unexpected response type %s", self.name, type(raw))
-                break
+                # Raised, not swallowed: an unreadable page is not "no more jobs".
+                raise ValueError(f"unexpected response type {type(raw).__name__}")
 
             data = cast(TikTokResponse, raw)
             code = data.get("code")
             if code != 0:
-                log.warning(
-                    "%s: API returned non-zero code %s: %s", self.name, code, data.get("message")
-                )
-                break
+                raise RuntimeError(f"TikTok API returned code {code}: {data.get('message')}")
 
             data_obj: TikTokData = data.get("data") or {}
             total_count: int = data_obj.get("count") or 0

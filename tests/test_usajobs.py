@@ -96,13 +96,14 @@ def test_falls_back_to_department_name_when_organization_name_missing(
     assert jobs[0].company == "Department of Veterans Affairs"
 
 
-def test_returns_empty_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_raises_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("USAJOBS_API_KEY", raising=False)
     monkeypatch.delenv("USAJOBS_USER_AGENT", raising=False)
 
     # No responses.activate/registered mock — a real HTTP call would raise
-    # ConnectionError, proving fetch_jobs() returns before ever attempting one.
-    assert UsajobsScraper(COMPANY).fetch_jobs() == []
+    # ConnectionError, so the RuntimeError proves it fails before any request.
+    with pytest.raises(RuntimeError, match="USAJOBS_API_KEY"):
+        UsajobsScraper(COMPANY).fetch_jobs()
 
 
 @responses.activate

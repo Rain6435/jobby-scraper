@@ -129,8 +129,8 @@ class MicrosoftScraper(BaseScraper):
 
             raw: object = resp.json()
             if not isinstance(raw, dict):
-                log.warning("%s: unexpected response type %s", self.name, type(raw))
-                break
+                # Raised, not swallowed: an unreadable page is not "no more jobs".
+                raise ValueError(f"unexpected response type {type(raw).__name__}")
 
             data = cast(MicrosoftSearchResponse, raw).get("data") or {}
             total_count = data.get("count") or 0

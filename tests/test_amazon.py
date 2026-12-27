@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
 import responses
 
 from scraper.boards.amazon import (
@@ -115,12 +116,11 @@ def test_paginates_until_all_jobs_fetched() -> None:
 
 
 @responses.activate
-def test_stops_on_api_error() -> None:
+def test_api_error_raises() -> None:
     responses.get(API, json=_page([], error="Cannot return more than 10000 results at once"))
 
-    jobs = AmazonScraper(COMPANY).fetch_jobs()
-
-    assert jobs == []
+    with pytest.raises(RuntimeError, match="10000"):
+        AmazonScraper(COMPANY).fetch_jobs()
     assert len(responses.calls) == 1
 
 

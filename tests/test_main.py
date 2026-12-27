@@ -1284,3 +1284,49 @@ def test_company_dropping_to_zero_jobs_is_warned_about(
 
     assert "Acme: 0 jobs this run, 1 stored before" in caplog.text
     assert 'ZERO_JOB_COMPANIES ["Acme"]' in caplog.text
+
+
+def test_company_refused_for_now_is_retried_once_at_end_of_batch(tmp_path: Path) -> None:
+    from scraper.boards.base import RetryLaterError
+
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": "Acme", "board": "stub"}, {"name": "Blocked", "board": "stub"}],
+        jobs_by_company={"Acme": [job("Acme", "acme:1")], "Blocked": [job("Blocked", "b:1")]},
+    )
+    calls: list[str] = []
+
+    class BlockOnceScraper(BaseScraper):
+        def fetch_jobs(self) -> list[Job]:
+            calls.append(self.name)
+            if self.name == "Blocked" and calls.count("Blocked") == 1:
+                raise RetryLaterError("security check")
+            return jobs_by_company_state[self.name]
+
+    deps.scrapers = {"stub": BlockOnceScraper}
+    assert main_module.run(database=db_url, deps=deps) == 0
+    assert calls.count("Blocked") == 2
+    assert calls.count("Acme") == 1
+    assert db_job_ids(db_url) == {"acme:1", "b:1"}
+
+
+def test_company_refused_twice_keeps_its_stored_jobs(tmp_path: Path) -> None:
+    from scraper.boards.base import RetryLaterError
+
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": "Acme", "board": "stub"}, {"name": "Blocked", "board": "stub"}],
+        jobs_by_company={"Acme": [job("Acme", "acme:1")], "Blocked": [job("Blocked", "b:1")]},
+    )
+    assert main_module.run(database=db_url, deps=deps) == 0
+
+    class AlwaysBlocked(BaseScraper):
+        def fetch_jobs(self) -> list[Job]:
+            if self.name == "Blocked":
+                raise RetryLaterError("security check")
+            return jobs_by_company_state[self.name]
+
+    deps.scrapers = {"stub": AlwaysBlocked}
+    jobs_by_company_state["Acme"] = [job("Acme", "acme:2")]
+    assert main_module.run(database=db_url, deps=deps) == 0
+    assert db_job_ids(db_url) == {"acme:2", "b:1"}

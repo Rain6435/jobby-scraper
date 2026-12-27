@@ -1239,7 +1239,7 @@
     {
       "name": "DFDS",
       "board": "teamtailor",
-      "company": "dfds",
+      "company": "dfdsonland",
       "logo": "data/logos/dfds.svg"
     },
     {
@@ -1305,8 +1305,8 @@
     },
     {
       "name": "Colibri Group",
-      "board": "lever",
-      "company": "colibrigroup",
+      "board": "ashby",
+      "slug": "colibri-group",
       "logo": "data/logos/colibri.svg"
     },
     {
@@ -1456,8 +1456,8 @@
     },
     {
       "name": "Webflow",
-      "board": "greenhouse",
-      "token": "webflow",
+      "board": "ashby",
+      "slug": "webflow",
       "logo": "data/logos/webflow.svg"
     },
     {
@@ -1595,8 +1595,8 @@
     },
     {
       "name": "Miro",
-      "board": "ashby",
-      "slug": "miro",
+      "board": "greenhouse",
+      "token": "realtimeboardglobal",
       "logo": "data/logos/miro.svg"
     },
     {
@@ -1899,7 +1899,8 @@
       "name": "Stytch",
       "board": "ashby",
       "slug": "stytch",
-      "logo": "data/logos/stytch.svg"
+      "logo": "data/logos/stytch.svg",
+      "disabled": "Careers page now leads to Twilio's (Dec 2026); its jobs are Twilio's now"
     },
     {
       "name": "Lovable",
@@ -2390,8 +2391,8 @@
     },
     {
       "name": "BenchSci",
-      "board": "lever",
-      "company": "benchsci",
+      "board": "ashby",
+      "slug": "benchsci",
       "logo": "data/logos/benchsci.svg"
     },
     {
@@ -2420,8 +2421,8 @@
     },
     {
       "name": "Ada Support",
-      "board": "bamboohr",
-      "company": "adasupport",
+      "board": "greenhouse",
+      "token": "ada18",
       "logo": "data/logos/ada-support.svg"
     },
     {
@@ -2489,7 +2490,8 @@
       "name": "Confluent",
       "board": "ashby",
       "slug": "confluent",
-      "logo": "data/logos/confluent.svg"
+      "logo": "data/logos/confluent.svg",
+      "disabled": "Careers page now leads to IBM's (Dec 2026); its jobs are IBM's now"
     },
     {
       "name": "Behaviour Interactive",
@@ -2511,7 +2513,7 @@
     },
     {
       "name": "Gameloft",
-      "board": "smartrecruiters",
+      "board": "teamtailor",
       "company": "gameloft",
       "logo": "data/logos/gameloft.svg"
     },
@@ -2798,7 +2800,8 @@
       "name": "Blueprint Medicines",
       "board": "greenhouse",
       "token": "blueprintmedicines",
-      "logo": "data/logos/blueprint-medicines.svg"
+      "logo": "data/logos/blueprint-medicines.svg",
+      "disabled": "Job board now points to Sanofi's (Dec 2026); its jobs are Sanofi's now"
     },
     {
       "name": "Ginkgo Bioworks",
@@ -3319,8 +3322,8 @@
     },
     {
       "name": "Vuori",
-      "board": "greenhouse",
-      "token": "vuori",
+      "board": "smartrecruiters",
+      "company": "VuoriInc",
       "logo": "data/logos/vuori.svg"
     },
     {
@@ -3761,7 +3764,7 @@
     {
       "name": "Novisto",
       "board": "greenhouse",
-      "token": "novistofr",
+      "token": "novisto78",
       "logo": "data/logos/novisto.svg"
     },
     {
@@ -4531,8 +4534,8 @@
     },
     {
       "name": "Fellow.app",
-      "board": "bamboohr",
-      "company": "fellowapp",
+      "board": "ashby",
+      "slug": "fellowai",
       "logo": "data/logos/fellowapp.svg"
     },
     {
@@ -4768,8 +4771,8 @@
     },
     {
       "name": "Align Technology",
-      "board": "greenhouse",
-      "token": "align",
+      "board": "pinpoint",
+      "company": "jobs-aligntech",
       "logo": "data/logos/align-technology.svg"
     },
     {
@@ -5995,8 +5998,7 @@
       "board": "icims",
       "tenant": "careers-kinaxis",
       "blurb": "Supply chain management and sales and operations planning software provider utilizing concurrent planning and AI, headquartered in Kanata, Ottawa.",
-      "logo": "data/logos/kinaxis.svg",
-      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
+      "logo": "data/logos/kinaxis.svg"
     },
     {
       "name": "Curtiss-Wright",
@@ -6076,8 +6078,8 @@
     },
     {
       "name": "Canadian Medical Protective Association (CMPA)",
-      "board": "bamboohr",
-      "company": "cmpa",
+      "board": "jobvite",
+      "company_id": "cmpa",
       "blurb": "National medical-legal association providing advice, support, and liability protection to Canadian physicians, headquartered in Ottawa.",
       "logo": "data/logos/canadian-medical-protective-association-cmpa.svg"
     },
@@ -6405,9 +6407,8 @@
     },
     {
       "name": "AkzoNobel",
-      "board": "successfactors",
-      "company": "akzonobel",
-      "domain": "careers.akzonobel.com",
+      "board": "phenom",
+      "url": "https://careers.akzonobel.com/gb/en",
       "blurb": "Global leader in decorative paints and performance coatings providing sustainable surface solutions for architecture and industry.",
       "logo": "data/logos/akzonobel.svg"
     },
@@ -7987,8 +7988,8 @@
     },
     {
       "name": "Sophos",
-      "board": "lever",
-      "company": "sophos",
+      "board": "ashby",
+      "slug": "sophos",
       "blurb": "Global cybersecurity and endpoint protection provider with substantial Canadian engineering, security operations, and threat intelligence centers in Ottawa and Vancouver.",
       "logo": "data/logos/sophos.svg"
     },
@@ -8334,8 +8335,7 @@
       "board": "icims",
       "tenant": "uscareers-waters",
       "blurb": "Global leader in analytical laboratory instruments, chromatography, mass spectrometry, and thermal analysis software.",
-      "logo": "data/logos/waters.svg",
-      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
+      "logo": "data/logos/waters.svg"
     },
     {
       "name": "American Water",
@@ -8444,8 +8444,7 @@
       "board": "icims",
       "tenant": "career-schwab",
       "blurb": "Leading financial services firm offering retail brokerage, banking, custody, and independent financial advisory services.",
-      "logo": "data/logos/charles-schwab.svg",
-      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
+      "logo": "data/logos/charles-schwab.svg"
     },
     {
       "name": "Cintas",
@@ -8514,8 +8513,7 @@
       "board": "icims",
       "tenant": "globalcareers-msci",
       "blurb": "Leading global provider of critical investment decision-support tools and solutions including ESG data, indices, and portfolio analytics.",
-      "logo": "data/logos/msci.svg",
-      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
+      "logo": "data/logos/msci.svg"
     },
     {
       "name": "Gartner",

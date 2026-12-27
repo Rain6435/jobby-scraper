@@ -1,3 +1,4 @@
+import pytest
 import responses
 
 from scraper.boards.successfactors import SuccessFactorsScraper
@@ -93,8 +94,10 @@ def test_custom_rows_parameter() -> None:
 
 
 @responses.activate
-def test_handles_malformed_xml() -> None:
+def test_malformed_xml_raises() -> None:
+    # Seen on AkzoNobel: an unreadable feed used to count as "0 jobs" and
+    # delete every stored posting.
     responses.get(FEED_URL, body="<malformed><<>>", content_type="application/xml")
 
-    jobs = SuccessFactorsScraper(COMPANY).fetch_jobs()
-    assert jobs == []
+    with pytest.raises(ValueError, match="RSS XML"):
+        SuccessFactorsScraper(COMPANY).fetch_jobs()

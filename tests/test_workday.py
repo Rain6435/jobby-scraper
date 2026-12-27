@@ -6,8 +6,11 @@ from typing import TypedDict, cast
 import pytest
 import responses
 
+from scraper.boards import workday as workday_module
+from scraper.boards.base import RetryLaterError
 from scraper.boards.workday import (
     PAGE_SIZE,
+    SECURITY_CHECK_ATTEMPTS,
     WorkdayJobDetailResponse,
     WorkdayJobPosting,
     WorkdayJobPostingsResponse,
@@ -396,32 +399,102 @@ def test_data_centre_from_url() -> None:
     )
 
 
-@responses.activate
-def test_security_check_fails_company_and_pauses_its_data_centre() -> None:
+class FakeClock:
+    """Stands in for the workday module's `time`: sleeping moves the clock."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.slept: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake = FakeClock()
+    monkeypatch.setattr(workday_module, "time", fake)
+    return fake
+
+
+def _challenge(url: str = COMPANY["url"]) -> None:
     responses.add(
         responses.POST,
-        COMPANY["url"],
+        url,
         body=CHALLENGE_PAGE,
         status=429,
         headers={"Server": "cloudflare"},
         content_type="text/html",
     )
-    with pytest.raises(WorkdaySecurityCheck, match="security check"):
-        WorkdayScraper(COMPANY).fetch_jobs()
-    assert len(responses.calls) == 1  # not retried into the check
-
-    # Another company on wd3 fails at once, without a request.
-    with pytest.raises(WorkdaySecurityCheck, match="paused"):
-        WorkdayScraper(OTHER_WD3).fetch_jobs()
-    assert len(responses.calls) == 1
-
-    # A company on another data centre is unaffected.
-    responses.add(responses.POST, WD10["url"], json={"total": 0, "jobPostings": []})
-    assert WorkdayScraper(WD10).fetch_jobs() == []
 
 
 @responses.activate
-def test_security_check_on_a_detail_page_fails_the_company() -> None:
+def test_blocked_page_is_resumed_after_the_pause(clock: FakeClock) -> None:
+    # NXP lost 6 good pages to one blocked 7th page. Now the blocked page is
+    # asked again after the pause and the list continues from there.
+    first = [posting(rid=f"JR-{i}", path=f"/job/{i}") for i in range(PAGE_SIZE)]
+    responses.add(
+        responses.POST, COMPANY["url"], json={"total": PAGE_SIZE + 1, "jobPostings": first}
+    )
+    _challenge()
+    responses.add(
+        responses.POST,
+        COMPANY["url"],
+        json={"total": 0, "jobPostings": [posting(rid="JR-last", path="/job/last")]},
+    )
+    mock_any_detail()
+
+    jobs = WorkdayScraper(COMPANY).fetch_jobs()
+
+    assert len(jobs) == PAGE_SIZE + 1
+    offsets = [
+        json.loads(cast(bytes, c.request.body))["offset"]
+        for c in responses.calls
+        if c.request.method == "POST"
+    ]
+    assert offsets == [0, PAGE_SIZE, PAGE_SIZE]  # resumed at the blocked page
+    assert clock.slept == [20.0]
+
+
+@responses.activate
+def test_persistent_security_check_fails_the_company(clock: FakeClock) -> None:
+    _challenge()
+    with pytest.raises(WorkdaySecurityCheck, match="security check"):
+        WorkdayScraper(COMPANY).fetch_jobs()
+    assert len(responses.calls) == SECURITY_CHECK_ATTEMPTS
+    assert isinstance(WorkdaySecurityCheck("x"), RetryLaterError)
+
+
+@responses.activate
+def test_one_blocked_company_does_not_fail_others_on_its_data_centre(clock: FakeClock) -> None:
+    _challenge()
+    with pytest.raises(WorkdaySecurityCheck):
+        WorkdayScraper(COMPANY).fetch_jobs()
+
+    # Another wd3 company waits out the (short) pause, then goes ahead.
+    responses.add(responses.POST, OTHER_WD3["url"], json={"total": 0, "jobPostings": []})
+    assert WorkdayScraper(OTHER_WD3).fetch_jobs() == []
+    assert len([c for c in responses.calls if c.request.url == OTHER_WD3["url"]]) == 1
+
+
+@responses.activate
+def test_gives_up_when_waiting_would_pass_the_budget(
+    clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SCRAPER_WORKDAY_BLOCK_BUDGET_S", "5")  # shorter than the 20 s pause
+    _challenge()
+    with pytest.raises(WorkdaySecurityCheck):
+        WorkdayScraper(COMPANY).fetch_jobs()
+    assert len(responses.calls) == 1
+    assert clock.slept == []
+
+
+@responses.activate
+def test_security_check_on_a_detail_page_fails_the_company(clock: FakeClock) -> None:
     responses.add(responses.POST, COMPANY["url"], json={"total": 1, "jobPostings": [posting()]})
     responses.add(
         responses.GET, DETAIL_RE, body=CHALLENGE_PAGE, status=429, content_type="text/html"

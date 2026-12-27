@@ -73,7 +73,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from scraper.boards import SCRAPERS
-from scraper.boards.base import BaseScraper, session_scope
+from scraper.boards.base import BaseScraper, RetryLaterError, session_scope
 from scraper.config_types import CompanyConfig, ConfigFile
 from scraper.db import (
     checkpoint_wal,
@@ -497,6 +497,9 @@ def _run_batch(
         )
 
     zero_job_companies: list[str] = []  # list.append is thread-safe
+    # Names of companies a board refused only for now (RetryLaterError, e.g.
+    # Workday's security check): tried once more at the end of the batch.
+    retry_later_names: set[str] = set()  # set.add is thread-safe
 
     def scrape_one(company_cfg: CompanyConfig) -> list[Job] | None:
         """Scrape a single company; None signals failure (logged, never fatal)."""
@@ -531,6 +534,12 @@ def _run_batch(
                         had,
                     )
             return jobs
+        except RetryLaterError as exc:
+            retry_later_names.add(company_cfg["name"])
+            log.warning(
+                "%s: %s — will try once more at the end of the batch", company_cfg["name"], exc
+            )
+            return None
         except Exception:
             log.exception("Scrape failed for %s — continuing", company_cfg["name"])
             return None
@@ -540,6 +549,42 @@ def _run_batch(
     completed_names, failed_names, results, interrupted = _scrape_companies(
         companies, scrape_one, workers=workers, per_company_timeout_s=per_company_timeout_s
     )
+
+    # One more try for companies that were refused only for now, once the
+    # rest of the batch is done (and any short pause has passed). A company
+    # that fails again counts as failed and keeps its stored jobs as usual.
+    retry_names = retry_later_names & failed_names
+    if retry_names and not interrupted:
+        retry_companies = [c for c in companies if c["name"] in retry_names]
+        log.info(
+            "Retrying %d compan%s refused for now: %s",
+            len(retry_companies),
+            "y" if len(retry_companies) == 1 else "ies",
+            ", ".join(sorted(retry_names)),
+        )
+        retry_later_names.clear()
+        _, failed_again, retry_results, interrupted = _scrape_companies(
+            retry_companies,
+            scrape_one,
+            workers=workers,
+            per_company_timeout_s=per_company_timeout_s,
+        )
+        # Each retried company had one None in results; swap those for the
+        # retry's own outcome.
+        dropped = 0
+        kept: list[list[Job] | None] = []
+        for r in results:
+            if r is None and dropped < len(retry_companies):
+                dropped += 1
+                continue
+            kept.append(r)
+        results = kept + retry_results
+        failed_names = (failed_names - retry_names) | failed_again
+        log.info(
+            "Retry recovered %d of %d",
+            len(retry_companies) - len(failed_again),
+            len(retry_companies),
+        )
     log.debug("Scrape phase took %.1fs total", time.monotonic() - scrape_started)
 
     failures = sum(1 for r in results if r is None)

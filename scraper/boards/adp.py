@@ -88,13 +88,13 @@ class AdpScraper(BaseScraper):
         resp = session.get(API_URL, params=params, timeout=TIMEOUT)
         resp.raise_for_status()
 
+        # An empty or odd body is not "0 jobs": raise, so stored jobs are kept.
         if not resp.text.strip():
-            log.debug("%s: empty response body returned from ADP", self.name)
-            return []
+            raise ValueError("empty response body from ADP")
 
         raw_json: object = resp.json()
         if not isinstance(raw_json, dict):
-            return []
+            raise ValueError(f"unexpected response type {type(raw_json).__name__}")
 
         data = cast(AdpResponse, raw_json)
         reqs = data.get("jobRequisitions", [])
