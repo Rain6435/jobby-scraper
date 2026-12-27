@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -63,7 +64,10 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def make_session() -> requests.Session:
+RETRY_STATUSES = (429, 500, 502, 503, 504)
+
+
+def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.Session:
     """requests.Session with retry/backoff for transient failures.
 
     Career-page hosts (Workday tenants especially) intermittently 429 under
@@ -78,11 +82,15 @@ def make_session() -> requests.Session:
     reused (confirmed via urllib3's own "Connection pool is full, discarding
     connection" warning on a 4000+-posting company), which doesn't break
     anything but defeats connection reuse for every fetch past the 10th.
+
+    retry_statuses: the statuses retried here. Workday passes them without 429,
+    because its 429 is usually a Cloudflare security check that retrying only
+    makes worse; it handles 429 itself (see scraper/boards/workday.py).
     """
     retry = Retry(
         total=4,
         backoff_factor=1.5,  # 1.5s, 3s, 6s, 12s between attempts
-        status_forcelist=[429, 500, 502, 503, 504],
+        status_forcelist=list(retry_statuses),
         allowed_methods=["GET", "POST"],
         respect_retry_after_header=True,
     )
@@ -94,6 +102,54 @@ def make_session() -> requests.Session:
     if stack:
         stack[-1].append(session)
     return session
+
+
+# How long get_json_with_retry() waits before asking again after an answer
+# that isn't JSON. Module-level so tests can set it to 0.
+NON_JSON_RETRY_DELAY_S = 3.0
+
+
+def describe_response(resp: requests.Response, limit: int = 120) -> str:
+    """Status, content type and the first characters of a body, for a log line
+    that says what a board actually sent back when it wasn't what we expected."""
+    head = resp.text[:limit].replace("\n", " ").strip()
+    content_type = resp.headers.get("Content-Type", "?")
+    return f"HTTP {resp.status_code}, {content_type}, {len(resp.content)} bytes, starts {head!r}"
+
+
+def get_json_with_retry(
+    fetch: Callable[[], requests.Response], what: str, *, attempts: int = 2
+) -> object:
+    """Call fetch() and decode its body as JSON, asking again (up to `attempts`
+    times in all) when a 2xx answer is empty or not JSON.
+
+    Some boards (seen on Oracle Cloud and BambooHR, December 2026) now and then
+    send an empty or HTML body with a 200. make_session()'s retries only cover
+    error statuses, so without this the company failed outright. HTTP errors
+    still raise from fetch() through raise_for_status(), unchanged. The final
+    error says what came back instead of only "Expecting value: line 1 column 1".
+    """
+    last: requests.Response | None = None
+    for attempt in range(1, attempts + 1):
+        resp = fetch()
+        resp.raise_for_status()
+        try:
+            return resp.json()
+        except ValueError:
+            last = resp
+            log.warning(
+                "%s: answer was not JSON (attempt %d/%d): %s",
+                what,
+                attempt,
+                attempts,
+                describe_response(resp),
+            )
+            if attempt < attempts:
+                time.sleep(NON_JSON_RETRY_DELAY_S)
+    assert last is not None
+    raise ValueError(
+        f"{what}: answer was not JSON after {attempts} attempts: {describe_response(last)}"
+    )
 
 
 class BaseScraper(ABC):

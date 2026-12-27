@@ -1,3 +1,4 @@
+import pytest
 import responses
 
 from scraper.boards.janestreet import (
@@ -114,5 +115,5 @@ def test_fetch_jobs_network_error() -> None:
     responses.get(JOBS_URL, status=500)
 
     scraper = JaneStreetScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()

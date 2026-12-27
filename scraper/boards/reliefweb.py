@@ -13,6 +13,8 @@ from __future__ import annotations
 import logging
 from typing import NotRequired, TypedDict
 
+import requests
+
 from scraper.boards.base import BaseScraper, make_session
 from scraper.boards.greenhouse import posted_days_from_iso, relative_day_text
 from scraper.models import Job
@@ -84,17 +86,14 @@ class ReliefwebScraper(BaseScraper):
                     timeout=TIMEOUT,
                 )
                 if resp.status_code == 403:
-                    log.warning(
-                        "%s: ReliefWeb API requires an approved appname (RELIEFWEB_APPNAME env var) — skipping",
-                        self.name,
+                    raise RuntimeError(
+                        "ReliefWeb API requires an approved appname (RELIEFWEB_APPNAME env var)"
                     )
-                    return []
                 resp.raise_for_status()
-            except Exception as e:
-                log.warning("%s: error fetching ReliefWeb page=%d: %s", self.name, page + 1, e)
-                break
-
-            body: ReliefwebResponse = resp.json()
+                body: ReliefwebResponse = resp.json()
+            except (requests.RequestException, ValueError) as e:
+                # Raised, not swallowed: a partial list would delete the rest.
+                raise RuntimeError(f"error fetching ReliefWeb page={page + 1}: {e}") from e
             data_items = body.get("data", [])
             log.debug("%s: page=%d returned %d items", self.name, page + 1, len(data_items))
 

@@ -489,49 +489,57 @@
       "name": "Octasic",
       "board": "rippling",
       "board_id": "octasic-inc",
-      "logo": "data/logos/octasic.svg"
+      "logo": "data/logos/octasic.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Dialogue",
       "board": "rippling",
       "board_id": "dialogue-en",
-      "logo": "data/logos/dialogue.svg"
+      "logo": "data/logos/dialogue.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "GoBolt",
       "board": "rippling",
       "board_id": "gobolt",
-      "logo": "data/logos/gobolt.svg"
+      "logo": "data/logos/gobolt.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Nesto",
       "board": "rippling",
       "board_id": "nesto",
-      "logo": "data/logos/nesto.svg"
+      "logo": "data/logos/nesto.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Rentsync",
       "board": "rippling",
       "board_id": "rentsync_careers",
-      "logo": "data/logos/rentsync.svg"
+      "logo": "data/logos/rentsync.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Everflow",
       "board": "rippling",
       "board_id": "everflow",
-      "logo": "data/logos/everflow.svg"
+      "logo": "data/logos/everflow.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Analyticsmart",
       "board": "rippling",
       "board_id": "analyticsmart",
-      "logo": "data/logos/analyticsmart.svg"
+      "logo": "data/logos/analyticsmart.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Ampliwork",
       "board": "rippling",
       "board_id": "ampliwork-inc",
-      "logo": "data/logos/ampliwork.svg"
+      "logo": "data/logos/ampliwork.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Behavox",
@@ -639,7 +647,8 @@
       "name": "Fellow",
       "board": "greenhouse",
       "token": "fellow",
-      "logo": "data/logos/fellow.svg"
+      "logo": "data/logos/fellow.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Tulip",
@@ -1026,37 +1035,43 @@
       "name": "360insights",
       "board": "rippling",
       "board_id": "360insights",
-      "logo": "data/logos/360insights.svg"
+      "logo": "data/logos/360insights.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "FluidAI Medical",
       "board": "rippling",
       "board_id": "fluidai-medical-careers",
-      "logo": "data/logos/fluidai-medical.svg"
+      "logo": "data/logos/fluidai-medical.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Foundant Technologies",
       "board": "rippling",
       "board_id": "foundant-careers",
-      "logo": "data/logos/foundant-technologies.svg"
+      "logo": "data/logos/foundant-technologies.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Nesto Cloud",
       "board": "rippling",
       "board_id": "nestocloud",
-      "logo": "data/logos/nesto-cloud.svg"
+      "logo": "data/logos/nesto-cloud.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Nesto Group",
       "board": "rippling",
       "board_id": "nestogroup",
-      "logo": "data/logos/nesto.svg"
+      "logo": "data/logos/nesto.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Fix Network",
       "board": "rippling",
       "board_id": "fixnetwork",
-      "logo": "data/logos/fix-network.svg"
+      "logo": "data/logos/fix-network.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "RBC (Global)",
@@ -1143,7 +1158,8 @@
       "name": "Sendcloud",
       "board": "greenhouse",
       "token": "sendcloudnew",
-      "logo": "data/logos/sendcloud.svg"
+      "logo": "data/logos/sendcloud.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "ottonova",
@@ -1278,7 +1294,8 @@
       "name": "Breeze Airways",
       "board": "greenhouse",
       "token": "breezeairways",
-      "logo": "data/logos/breeze-airways.svg"
+      "logo": "data/logos/breeze-airways.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Rapid Micro Biosystems",
@@ -1561,7 +1578,8 @@
       "name": "Cursor",
       "board": "ashby",
       "slug": "cursor",
-      "logo": "data/logos/cursor.svg"
+      "logo": "data/logos/cursor.svg",
+      "disabled": "Ashby board answers 404; jobs are on cursor.com/careers, no supported board in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Amplitude",
@@ -1651,19 +1669,22 @@
       "name": "Polaroid",
       "board": "personio",
       "company": "polaroid",
-      "logo": "data/logos/polaroid.svg"
+      "logo": "data/logos/polaroid.svg",
+      "disabled": "Personio feed answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Emma Sleep",
       "board": "personio",
       "company": "emma-sleep",
-      "logo": "data/logos/emma-sleep.svg"
+      "logo": "data/logos/emma-sleep.svg",
+      "disabled": "Personio feed answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Urban Sports Club",
       "board": "personio",
       "company": "urbansportsclub",
-      "logo": "data/logos/urban-sports-club.svg"
+      "logo": "data/logos/urban-sports-club.svg",
+      "disabled": "Personio feed answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "bunq",
@@ -1717,7 +1738,8 @@
       "name": "xAI",
       "board": "greenhouse",
       "token": "xai",
-      "logo": "data/logos/xai.svg"
+      "logo": "data/logos/xai.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "BambooHR",
@@ -1729,25 +1751,29 @@
       "name": "Root Insurance",
       "board": "rippling",
       "board_id": "joinroot",
-      "logo": "data/logos/root-insurance.svg"
+      "logo": "data/logos/root-insurance.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "TalentNeuron",
       "board": "rippling",
       "board_id": "talentneuroncareers",
-      "logo": "data/logos/talentneuron.svg"
+      "logo": "data/logos/talentneuron.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Tuesday Health",
       "board": "rippling",
       "board_id": "jobs-at-tuesday-health",
-      "logo": "data/logos/tuesday-health.svg"
+      "logo": "data/logos/tuesday-health.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Routeware",
       "board": "rippling",
       "board_id": "routeware-careers",
-      "logo": "data/logos/routeware.svg"
+      "logo": "data/logos/routeware.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Hugging Face",
@@ -2138,7 +2164,8 @@
       "name": "Iterable",
       "board": "greenhouse",
       "token": "iterable",
-      "logo": "data/logos/iterable.svg"
+      "logo": "data/logos/iterable.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Starburst",
@@ -2150,7 +2177,8 @@
       "name": "Udemy",
       "board": "greenhouse",
       "token": "udemy",
-      "logo": "data/logos/udemy.svg"
+      "logo": "data/logos/udemy.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Airtable",
@@ -2162,7 +2190,8 @@
       "name": "Coursera",
       "board": "greenhouse",
       "token": "coursera",
-      "logo": "data/logos/coursera.svg"
+      "logo": "data/logos/coursera.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Crusoe Energy",
@@ -2180,7 +2209,8 @@
       "name": "ClassPass",
       "board": "greenhouse",
       "token": "classpass",
-      "logo": "data/logos/classpass.svg"
+      "logo": "data/logos/classpass.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Axiom Law",
@@ -2247,7 +2277,8 @@
       "name": "Spotify",
       "board": "lever",
       "company": "spotify",
-      "logo": "data/logos/spotify.svg"
+      "logo": "data/logos/spotify.svg",
+      "disabled": "Lever board is empty while lifeatspotify.com lists jobs, so Spotify no longer posts on Lever (issue #16, Dec 2026)"
     },
     {
       "name": "Transavia",
@@ -2518,7 +2549,8 @@
       "name": "Postman",
       "board": "greenhouse",
       "token": "postman",
-      "logo": "data/logos/postman.svg"
+      "logo": "data/logos/postman.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Zed",
@@ -2566,7 +2598,8 @@
       "name": "Shield AI",
       "board": "ashby",
       "slug": "shield-ai",
-      "logo": "data/logos/shield-ai.svg"
+      "logo": "data/logos/shield-ai.svg",
+      "disabled": "Ashby board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Vannevar Labs",
@@ -2638,7 +2671,8 @@
       "name": "Axiom (ZK)",
       "board": "ashby",
       "slug": "axiom",
-      "logo": "data/logos/axiom-zk.svg"
+      "logo": "data/logos/axiom-zk.svg",
+      "disabled": "Ashby board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Sierra",
@@ -2782,7 +2816,8 @@
       "name": "Inovalon",
       "board": "greenhouse",
       "token": "inovalon",
-      "logo": "data/logos/inovalon.svg"
+      "logo": "data/logos/inovalon.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "ElevateBio",
@@ -2999,7 +3034,8 @@
       "name": "Carbon Robotics",
       "board": "greenhouse",
       "token": "carbonrobotics",
-      "logo": "data/logos/carbon-robotics.svg"
+      "logo": "data/logos/carbon-robotics.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Saint-Gobain",
@@ -3122,7 +3158,8 @@
       "name": "Marqeta",
       "board": "greenhouse",
       "token": "marqeta",
-      "logo": "data/logos/marqeta.svg"
+      "logo": "data/logos/marqeta.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Middesk",
@@ -3290,7 +3327,8 @@
       "name": "Pomelo Care",
       "board": "greenhouse",
       "token": "pomelocare",
-      "logo": "data/logos/pomelo-care.svg"
+      "logo": "data/logos/pomelo-care.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Maven Clinic",
@@ -3326,7 +3364,8 @@
       "name": "Anine Bing",
       "board": "greenhouse",
       "token": "aninebing",
-      "logo": "data/logos/anine-bing.svg"
+      "logo": "data/logos/anine-bing.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Liquid Death",
@@ -3398,7 +3437,8 @@
       "name": "Thoughtworks",
       "board": "greenhouse",
       "token": "thoughtworks",
-      "logo": "data/logos/thoughtworks.svg"
+      "logo": "data/logos/thoughtworks.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Peak Performance",
@@ -3501,8 +3541,8 @@
     {
       "name": "NXP Semiconductors",
       "board": "workday",
-      "url": "https://nxp.wd3.myworkdayjobs.com/wday/cxs/nxp/careers/jobs",
-      "careers_base": "https://nxp.wd3.myworkdayjobs.com/en-US/careers",
+      "url": "https://nxp.myworkdayjobs.com/wday/cxs/nxp/careers/jobs",
+      "careers_base": "https://nxp.myworkdayjobs.com/en-US/careers",
       "logo": "data/logos/nxp-semiconductors.svg"
     },
     {
@@ -3647,13 +3687,15 @@
       "name": "7shifts",
       "board": "greenhouse",
       "token": "7shifts",
-      "logo": "data/logos/7shifts.svg"
+      "logo": "data/logos/7shifts.svg",
+      "disabled": "Greenhouse board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "FundMore AI",
       "board": "recruitee",
       "company": "fundmoreai",
-      "logo": "data/logos/fundmore-ai.svg"
+      "logo": "data/logos/fundmore-ai.svg",
+      "disabled": "Recruitee board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Plusgrade",
@@ -4411,7 +4453,8 @@
       "name": "Wellspring Family Services",
       "board": "bamboohr",
       "company": "wellspring",
-      "logo": "data/logos/wellspring-family-services.svg"
+      "logo": "data/logos/wellspring-family-services.svg",
+      "disabled": "BambooHR board redirects to a login page (401) in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Forterra",
@@ -5119,7 +5162,8 @@
       "name": "MetLife",
       "board": "lever",
       "company": "metlife",
-      "logo": "data/logos/metlife.svg"
+      "logo": "data/logos/metlife.svg",
+      "disabled": "Lever board answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Live Nation Entertainment",
@@ -5538,7 +5582,8 @@
       "company": "sap",
       "domain": "jobs.sap.com",
       "blurb": "Global enterprise software leader specializing in enterprise resource planning (ERP), cloud applications, and business AI solutions.",
-      "logo": "data/logos/sap.svg"
+      "logo": "data/logos/sap.svg",
+      "disabled": "SuccessFactors RSS feed answers 403 with a Cloudflare challenge in every run, from two networks (issue #12, Dec 2026)"
     },
     {
       "name": "Nestlé",
@@ -5570,7 +5615,8 @@
       "company": "bayer",
       "domain": "jobs.bayer.com",
       "blurb": "Global life sciences enterprise specializing in healthcare, pharmaceuticals, consumer health, and agricultural crop science.",
-      "logo": "data/logos/bayer.svg"
+      "logo": "data/logos/bayer.svg",
+      "disabled": "SuccessFactors feed answers 404 in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Boehringer Ingelheim",
@@ -5949,7 +5995,8 @@
       "board": "icims",
       "tenant": "careers-kinaxis",
       "blurb": "Supply chain management and sales and operations planning software provider utilizing concurrent planning and AI, headquartered in Kanata, Ottawa.",
-      "logo": "data/logos/kinaxis.svg"
+      "logo": "data/logos/kinaxis.svg",
+      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Curtiss-Wright",
@@ -6401,7 +6448,8 @@
       "company": "eon",
       "domain": "careers.eon.com",
       "blurb": "Major European energy networks and infrastructure operator delivering sustainable electricity, heating, and grid solutions.",
-      "logo": "data/logos/eon.svg"
+      "logo": "data/logos/eon.svg",
+      "disabled": "SuccessFactors RSS feed answers 403 with a Cloudflare challenge in every run, from two networks (issue #12, Dec 2026)"
     },
     {
       "name": "OMV",
@@ -6744,35 +6792,40 @@
       "board": "jibe",
       "tenant": "githubinc",
       "blurb": "The world's leading developer platform for version control, collaboration, CI/CD, and agentic AI software development.",
-      "logo": "data/logos/github.svg"
+      "logo": "data/logos/github.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "PepsiCo",
       "board": "jibe",
       "tenant": "pepsico",
       "blurb": "Global food and beverage giant with a portfolio of iconic brands including Pepsi, Lay's, Quaker, Doritos, and Gatorade.",
-      "logo": "data/logos/pepsico.svg"
+      "logo": "data/logos/pepsico.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "Costco",
       "board": "jibe",
       "tenant": "costco",
       "blurb": "Global membership-only wholesale retail corporation known for high-volume consumer goods, private label Kirkland Signature, and warehouse operations.",
-      "logo": "data/logos/costco.svg"
+      "logo": "data/logos/costco.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "Alaska Airlines",
       "board": "jibe",
       "tenant": "alaskaair",
       "blurb": "Major US airline carrier operating an extensive domestic and international route network centered on the Pacific Northwest and West Coast.",
-      "logo": "data/logos/alaska-airlines.svg"
+      "logo": "data/logos/alaska-airlines.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "General Mills",
       "board": "jibe",
       "tenant": "generalmills",
       "blurb": "Leading multinational consumer foods manufacturer producing household brands like Cheerios, Betty Crocker, Nature Valley, and Yoplait.",
-      "logo": "data/logos/general-mills.svg"
+      "logo": "data/logos/general-mills.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "NASA Jet Propulsion Laboratory",
@@ -6914,7 +6967,8 @@
       "board": "jibe",
       "tenant": "kpmgca",
       "blurb": "Canadian Big Four professional services firm offering audit, tax, and advisory capabilities nationwide.",
-      "logo": "data/logos/kpmg-canada.svg"
+      "logo": "data/logos/kpmg-canada.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "KPMG Global Services",
@@ -7904,7 +7958,8 @@
       "board": "rippling",
       "board_id": "pythian",
       "blurb": "Ottawa-headquartered multinational data systems, database administration, cloud architecture, and analytics services consultancy.",
-      "logo": "data/logos/pythian.svg"
+      "logo": "data/logos/pythian.svg",
+      "disabled": "Rippling board API answers 403 with a Cloudflare challenge in every run, from two networks, and Rippling offers no public job feed (issue #12, Dec 2026)"
     },
     {
       "name": "Enghouse Systems",
@@ -8081,7 +8136,8 @@
       "board": "jibe",
       "url": "https://careers.amd.com",
       "blurb": "Global semiconductor leader designing high-performance computing, graphics, and visualization technologies.",
-      "logo": "data/logos/amd.svg"
+      "logo": "data/logos/amd.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "Capital One",
@@ -8277,7 +8333,8 @@
       "board": "icims",
       "tenant": "uscareers-waters",
       "blurb": "Global leader in analytical laboratory instruments, chromatography, mass spectrometry, and thermal analysis software.",
-      "logo": "data/logos/waters.svg"
+      "logo": "data/logos/waters.svg",
+      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "American Water",
@@ -8386,7 +8443,8 @@
       "board": "icims",
       "tenant": "career-schwab",
       "blurb": "Leading financial services firm offering retail brokerage, banking, custody, and independent financial advisory services.",
-      "logo": "data/logos/charles-schwab.svg"
+      "logo": "data/logos/charles-schwab.svg",
+      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Cintas",
@@ -8455,7 +8513,8 @@
       "board": "icims",
       "tenant": "globalcareers-msci",
       "blurb": "Leading global provider of critical investment decision-support tools and solutions including ESG data, indices, and portfolio analytics.",
-      "logo": "data/logos/msci.svg"
+      "logo": "data/logos/msci.svg",
+      "disabled": "iCIMS host no longer exists in every run (issue #13, Dec 2026); re-point to its current board to re-enable"
     },
     {
       "name": "Gartner",
@@ -8535,7 +8594,8 @@
       "name": "FedEx",
       "board": "jibe",
       "tenant": "fedex",
-      "logo": "data/logos/fedex.svg"
+      "logo": "data/logos/fedex.svg",
+      "disabled": "Jibe job site refuses connections (timeout) in every run, from two networks (issue #14, Dec 2026); re-point to its current careers site to re-enable"
     },
     {
       "name": "Royal Caribbean Group",

@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import requests
 import responses
 
 from scraper.boards.jibe import JibeScraper
@@ -122,3 +123,27 @@ def test_jibe_requires_tenant_or_url() -> None:
     scraper = JibeScraper(invalid_config)
     with pytest.raises(ValueError, match="neither 'tenant' nor 'url'"):
         scraper.fetch_jobs()
+
+
+@responses.activate
+def test_jibe_first_page_network_error_raises() -> None:
+    # A failed list request must fail the company (keeping its stored
+    # postings), not report "0 jobs" and delete them.
+    responses.get(
+        "https://githubinc.jibeapply.com/api/jobs",
+        body=requests.ConnectionError("connect timeout"),
+    )
+    with pytest.raises(RuntimeError, match="page 1"):
+        JibeScraper(GITHUB_CONFIG).fetch_jobs()
+
+
+@responses.activate
+def test_jibe_later_page_network_error_raises() -> None:
+    page1 = {"jobs": [{"data": {"req_id": "1", "title": "Engineer"}}]}
+    responses.get("https://githubinc.jibeapply.com/api/jobs", json=page1)
+    responses.get(
+        "https://githubinc.jibeapply.com/api/jobs",
+        body=requests.ConnectionError("connect timeout"),
+    )
+    with pytest.raises(RuntimeError, match="page 2"):
+        JibeScraper(GITHUB_CONFIG).fetch_jobs()

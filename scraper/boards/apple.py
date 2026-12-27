@@ -129,7 +129,8 @@ class AppleScraper(BaseScraper):
             html,
         )
         if not match:
-            return 0, []
+            # Raised, not swallowed: a page we can't read is not "0 jobs".
+            raise ValueError("Apple search page has no hydration data")
 
         try:
             raw_str = json.loads(match.group(1))
@@ -139,8 +140,7 @@ class AppleScraper(BaseScraper):
             results = search_data.get("searchResults", [])
             return total, results
         except Exception as e:
-            log.warning("Failed to parse Apple hydration JSON: %s", e)
-            return 0, []
+            raise ValueError(f"failed to parse Apple hydration JSON: {e}") from e
 
     def _to_job(self, raw: RawAppleJob) -> Job:
         raw_id = raw.get("positionId") or raw.get("id") or ""

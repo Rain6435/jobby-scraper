@@ -496,6 +496,8 @@ def _run_batch(
             len(previous),
         )
 
+    zero_job_companies: list[str] = []  # list.append is thread-safe
+
     def scrape_one(company_cfg: CompanyConfig) -> list[Job] | None:
         """Scrape a single company; None signals failure (logged, never fatal)."""
         board = company_cfg["board"]
@@ -515,6 +517,19 @@ def _run_batch(
                 _share_unchanged_strings(jobs, known)
             elapsed = time.monotonic() - started
             log.info("%s: %d jobs (%.1fs)", company_cfg["name"], len(jobs), elapsed)
+            if not jobs:
+                zero_job_companies.append(company_cfg["name"])
+                had = sum(1 for j in known.values() if j.company == company_cfg["name"])
+                if had:
+                    # A board that changed format or moved usually still
+                    # answers, just with nothing in it — this is the only
+                    # sign of it (see GitHub issue #16).
+                    log.warning(
+                        "%s: 0 jobs this run, %d stored before — the board may have "
+                        "moved or changed format",
+                        company_cfg["name"],
+                        had,
+                    )
             return jobs
         except Exception:
             log.exception("Scrape failed for %s — continuing", company_cfg["name"])
@@ -536,6 +551,14 @@ def _run_batch(
         failures,
     )
     del results
+    # One line each, so a log search over many runs can tell whether the same
+    # companies fail together (same run, same cause) or one by one.
+    if failed_names:
+        log.info("FAILED_COMPANIES %s", json.dumps(sorted(failed_names), ensure_ascii=False))
+    if zero_job_companies:
+        log.info(
+            "ZERO_JOB_COMPANIES %s", json.dumps(sorted(zero_job_companies), ensure_ascii=False)
+        )
 
     # No age filtering — every currently-listed posting is stored, every
     # run. A job leaves the pool once a fresh scrape's listing no longer
@@ -929,12 +952,24 @@ def run(
         )
         return 1
 
-    all_companies = config["companies"]
+    # A company with "disabled": "<reason>" in config.json is skipped by full
+    # runs — its board is gone or refuses us, so each run only spent time and
+    # retries on it. The entry stays so it can be re-pointed later; --company
+    # still scrapes it on request, to check whether it works again.
+    disabled = {c["name"]: r for c in config["companies"] if (r := c.get("disabled", ""))}
+    all_companies = [c for c in config["companies"] if c["name"] not in disabled]
+    job_counts_by_company: dict[str, int] = {}
     if company is not None:
-        selected = [c for c in all_companies if c["name"] == company]
+        selected = [c for c in config["companies"] if c["name"] == company]
         if not selected:
             log.error("No configured company named %r", company)
             return 1
+        if company in disabled:
+            log.warning(
+                "%s is disabled in config.json (%s) — scraping it anyway",
+                company,
+                disabled[company],
+            )
         # --company is always its own single unscoped batch — sharding only
         # applies to a full run across every configured company.
         shards = [selected]
@@ -948,6 +983,10 @@ def run(
         # gated on shard_size < len(all_companies) — with real job counts,
         # a single oversized company can still force its own shard even
         # when shard_size alone would otherwise fit everyone in one batch.
+        if disabled:
+            log.info(
+                "Skipping %d disabled compan%s", len(disabled), "y" if len(disabled) == 1 else "ies"
+            )
         job_counts_by_company = (
             deps.load_job_counts_by_company(database) if shard_size and database else {}
         )
@@ -994,6 +1033,24 @@ def run(
             exit_code = 1
         elif batch_code == 130 and exit_code == 0:
             exit_code = 130
+
+    # A sharded write only touches its own shard's companies, so jobs of a
+    # company that was disabled or removed from config.json would otherwise
+    # stay in the pool forever. (An unsharded full run replaces everything,
+    # so it drops them already.)
+    if company is None and limit is None and database and len(shards) > 1 and exit_code != 130:
+        enabled_names = {c["name"] for c in all_companies}
+        stale = set(job_counts_by_company) - enabled_names
+        if stale:
+            log.info(
+                "Removing stored jobs of %d compan%s no longer scraped: %s",
+                len(stale),
+                "y" if len(stale) == 1 else "ies",
+                ", ".join(sorted(stale)),
+            )
+            if not deps.write_jobs(database, [], set(), scope_companies=stale):
+                log.error("Could not remove jobs of companies no longer scraped")
+                exit_code = 1
 
     # A caller invoking this as a subprocess (job_pipeline's
     # jobs/scraper_runner.py::run_jobscraper_scrape) only ever sees this

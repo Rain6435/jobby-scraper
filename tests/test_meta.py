@@ -1,5 +1,6 @@
 import json
 
+import pytest
 import responses
 from requests import PreparedRequest
 
@@ -108,5 +109,5 @@ def test_fetch_jobs_network_error() -> None:
     responses.post(GRAPHQL_URL, status=500)
 
     scraper = MetaScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()

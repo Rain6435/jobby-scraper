@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+import requests
 import responses
 
 from scraper.boards import SCRAPERS
@@ -282,6 +284,14 @@ def test_fetch_jobs_handles_errors() -> None:
     responses.add(responses.POST, SEARCH_URL, status=500)
 
     scraper = QuebecEmploiScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()
 
-    assert jobs == []
+
+@responses.activate
+def test_fetch_jobs_later_page_error_raises() -> None:
+    responses.add(responses.POST, SEARCH_URL, json=SAMPLE_SEARCH_RESPONSE)
+    responses.add(responses.POST, SEARCH_URL, body=requests.ConnectionError("reset"))
+
+    with pytest.raises(RuntimeError, match="page 2"):
+        QuebecEmploiScraper(COMPANY).fetch_jobs()

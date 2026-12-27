@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
 import responses
 from requests import PreparedRequest
 
@@ -137,14 +138,13 @@ def test_filters_and_company_name():
 
 
 @responses.activate
-def test_handles_missing_ds1_gracefully():
+def test_handles_missing_ds1_raises():
     html = "<html><body><h1>No scripts here</h1></body></html>"
     responses.add(responses.GET, BASE_URL, body=html, status=200)
 
     scraper = GoogleScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()
 
 
 @responses.activate
@@ -153,6 +153,5 @@ def test_handles_corrupt_json():
     responses.add(responses.GET, BASE_URL, body=html, status=200)
 
     scraper = GoogleScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-
-    assert jobs == []
+    with pytest.raises((RuntimeError, ValueError)):
+        scraper.fetch_jobs()

@@ -95,9 +95,9 @@ class JaneStreetScraper(BaseScraper):
             resp = session.get(JOBS_URL, timeout=TIMEOUT)
             resp.raise_for_status()
             raw_jobs = cast(list[JaneStreetRawJob], resp.json())
-        except requests.RequestException as e:
-            log.warning("Failed to fetch Jane Street jobs: %s", e)
-            return []
+        except (requests.RequestException, ValueError) as e:
+            # Raised, not swallowed: an empty list would delete every posting.
+            raise RuntimeError(f"failed to fetch Jane Street jobs: {e}") from e
 
         location_filter = self._jane_config.get("location")
         jobs: list[Job] = []

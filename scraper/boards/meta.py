@@ -130,9 +130,9 @@ class MetaScraper(BaseScraper):
             resp = session.post(GRAPHQL_URL, data=payload, timeout=TIMEOUT)
             resp.raise_for_status()
             data = cast(MetaResponse, resp.json())
-        except requests.RequestException as e:
-            log.warning("Failed to fetch Meta jobs: %s", e)
-            return []
+        except (requests.RequestException, ValueError) as e:
+            # Raised, not swallowed: an empty list would delete every posting.
+            raise RuntimeError(f"failed to fetch Meta jobs: {e}") from e
 
         search_data = data.get("data", {}).get("job_search_with_featured_jobs_v2", {})
         raw_jobs = search_data.get("all_jobs", [])

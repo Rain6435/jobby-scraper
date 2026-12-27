@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from typing import NotRequired, TypedDict, cast
 
-from scraper.boards.base import BaseScraper, make_session
+from scraper.boards.base import BaseScraper, get_json_with_retry, make_session
 from scraper.boards.greenhouse import posted_days_from_iso, relative_day_text
 from scraper.config_types import OracleCloudConfig
 from scraper.models import Job
@@ -81,10 +81,10 @@ class OracleCloudScraper(BaseScraper):
             }
 
             log.debug("%s: fetching page offset %d", self.name, offset)
-            resp = session.get(base_url, params=params, timeout=TIMEOUT)
-            resp.raise_for_status()
-
-            raw_json: object = resp.json()
+            raw_json: object = get_json_with_retry(
+                lambda: session.get(base_url, params=params, timeout=TIMEOUT),
+                f"{self.name} page offset {offset}",
+            )
             if not isinstance(raw_json, dict):
                 break
 

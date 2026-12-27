@@ -109,8 +109,8 @@ class GoogleScraper(BaseScraper):
             re.DOTALL,
         )
         if not matches:
-            log.warning("%s: could not find AF_initDataCallback for ds:1", self.name)
-            return [], 0
+            # Raised, not swallowed: a page we can't read is not "0 jobs".
+            raise ValueError("could not find AF_initDataCallback for ds:1")
 
         try:
             data_raw: object = json.loads(matches[0][1])
@@ -130,8 +130,7 @@ class GoogleScraper(BaseScraper):
             total_count = data[2] if len(data) > 2 and isinstance(data[2], int) else 0
             return raw_jobs, total_count
         except Exception as e:
-            log.warning("%s: failed to parse ds:1 JSON: %s", self.name, e)
-            return [], 0
+            raise ValueError(f"failed to parse ds:1 JSON: {e}") from e
 
     def _to_job(self, raw: list[object]) -> Job | None:
         if not raw:
