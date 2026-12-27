@@ -1,0 +1,112 @@
+[
+  {
+    "name": "html paragraphs, heading and list",
+    "input": "<h3><strong>What you'll do</strong></h3>\n<ul>\n<li>Build things</li>\n<li><p>Ship <em>them</em></p></li>\n</ul>\n<p>And more&nbsp;</p>",
+    "expected": "What you'll do\n\n- Build things\n- Ship them\n\nAnd more"
+  },
+  {
+    "name": "encoded html",
+    "input": "&lt;p style=&quot;margin:0&quot;&gt;Join R&amp;amp;D&amp;nbsp;today&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Caf&amp;eacute; &amp;ndash; Montr&amp;eacute;al&lt;/li&gt;\n&lt;/ul&gt;",
+    "expected": "Join R&D today\n\n- Café – Montréal"
+  },
+  {
+    "name": "doubly encoded",
+    "input": "&amp;lt;div&amp;gt;A &amp;amp;amp; B&amp;lt;/div&amp;gt;",
+    "expected": "A & B"
+  },
+  {
+    "name": "comparisons and placeholders",
+    "input": "a < b and <3 years, C++ <your name> <jane@x.com> Johnson & Johnson R&D https://x.test/?a=1&region=2",
+    "expected": "a < b and <3 years, C++ <your name> <jane@x.com> Johnson & Johnson R&D https://x.test/?a=1&region=2"
+  },
+  {
+    "name": "placeholder inside html",
+    "input": "<p>Dear &lt;your name&gt;, you need &lt;3 years of C++</p>",
+    "expected": "Dear <your name>, you need <3 years of C++"
+  },
+  {
+    "name": "script style and comments",
+    "input": "<style>p{color:red}</style><p>Hello</p><script>alert(1)</script><!-- note --><p>World</p>",
+    "expected": "Hello\n\nWorld"
+  },
+  {
+    "name": "stylesheet as text",
+    "input": "Role p.MsoNormal, li.MsoNormal {margin:0in; font-size:11.0pt;} span.x{color:red} Apply today",
+    "expected": "Role\n\nApply today"
+  },
+  {
+    "name": "braces that are not css",
+    "input": "Use {name} and {\"id\": 1} in templates, width {x}",
+    "expected": "Use {name} and {\"id\": 1} in templates, width {x}"
+  },
+  {
+    "name": "workday br and numeric entity",
+    "input": "First line<br>\nSecond&#xa;Third<br/><br/>Fourth",
+    "expected": "First line\nSecond\nThird\n\nFourth"
+  },
+  {
+    "name": "bullets and empty items",
+    "input": "<ul><li>• one</li><li></li><li><span> </span></li></ul><h3>Next</h3><p>body</p>",
+    "expected": "- one\n\nNext\n\nbody"
+  },
+  {
+    "name": "french",
+    "input": "<p>Vous êtes à l’aise&nbsp;: «&nbsp;oui&nbsp;»</p><p>Exigences&nbsp;:<br>- français</p>",
+    "expected": "Vous êtes à l’aise : « oui »\n\nExigences :\n- français"
+  },
+  {
+    "name": "utf-8 read as latin-1",
+    "input": "weâre hiring â CafÃ©",
+    "expected": "we’re hiring — Café"
+  },
+  {
+    "name": "plain text keeps its lines",
+    "input": "About us:\r\nWe build.\n\n\n\n- one\n- two  \n**Bold** stays",
+    "expected": "About us:\nWe build.\n\n- one\n- two\n**Bold** stays"
+  },
+  {
+    "name": "odd spaces",
+    "input": "a b c​d­e\tf",
+    "expected": "a b cde f"
+  },
+  {
+    "name": "json record is left alone",
+    "input": "{\"a\": \"<p>&quot;x&quot;</p>\"}",
+    "expected": "{\"a\": \"<p>&quot;x&quot;</p>\"}"
+  },
+  {
+    "name": "cut off tag at the end",
+    "input": "<p>Text</p><span style=\"colo",
+    "expected": "Text"
+  },
+  {
+    "name": "inline tags do not split words",
+    "input": "<p><span>W</span>ork <b>here</b>.</p>",
+    "expected": "Work here."
+  },
+  {
+    "name": "table",
+    "input": "<table><tr><td>Pay</td><td>$10</td></tr><tr><td>Site</td><td>Remote</td></tr></table>",
+    "expected": "Pay $10\n\nSite Remote"
+  },
+  {
+    "name": "empty markup",
+    "input": "<p>&nbsp;</p><div><br></div>",
+    "expected": ""
+  },
+  {
+    "name": "word paste",
+    "input": "<!DOCTYPE html><p class=MsoNormal><o:p></o:p>Hi <![if !supportLists]>there<![endif]></p>",
+    "expected": "Hi there"
+  },
+  {
+    "name": "plain text joined to html keeps its lines",
+    "input": "<p>Build the\nfuture.</p>\n\nBasic Qualifications:\n- 2+ years\n- Go",
+    "expected": "Build the future.\n\nBasic Qualifications:\n- 2+ years\n- Go"
+  },
+  {
+    "name": "stylesheet with a quoted semicolon",
+    "input": ".a_footer {\nposition: relative;\nfont-family: \"Arial,Helvetica,sans-serif;\"\n}\n\n.b {\nmax-width: 100%;\nalign: center;\n}\n\nCorporate Title: Associate",
+    "expected": "Corporate Title: Associate"
+  }
+]

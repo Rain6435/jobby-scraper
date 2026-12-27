@@ -144,6 +144,8 @@ class ShopifyScraper(BaseScraper):
         log.debug("%s: fetching careers page from %s", self.name, CAREERS_URL)
         resp = session.get(CAREERS_URL, timeout=TIMEOUT)
         resp.raise_for_status()
+        # Shopify names no charset; requests would then read the UTF-8 page as Latin-1.
+        resp.encoding = "utf-8"
 
         parser = ShopifyListParser()
         parser.feed(resp.text)
@@ -178,6 +180,7 @@ class ShopifyScraper(BaseScraper):
                 try:
                     r = session.get(url, timeout=TIMEOUT)
                     r.raise_for_status()
+                    r.encoding = "utf-8"
                     d: object = r.json()
                     if isinstance(d, list):
                         pdate, desc = parse_shopify_detail(cast(list[object], d))

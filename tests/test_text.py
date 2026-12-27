@@ -1,3 +1,4 @@
+from scraper.models import Job
 from scraper.text import html_to_text
 
 
@@ -15,7 +16,7 @@ def test_unescapes_entities():
 
 def test_block_tags_become_newlines():
     html = "<ul><li>First</li><li>Second</li></ul><p>Para</p>"
-    assert html_to_text(html) == "First\nSecond\nPara"
+    assert html_to_text(html) == "- First\n- Second\n\nPara"
 
 
 def test_br_becomes_newline():
@@ -49,3 +50,29 @@ def test_does_not_truncate_by_default():
     assert len(result) > 1500
     assert not result.endswith("…")
     assert result == body.strip()
+
+
+def test_entity_encoded_html_is_stripped_not_revealed():
+    """Greenhouse sends its HTML entity-encoded. Removing tags before decoding
+    left every tag in the stored text."""
+    encoded = "&lt;p style=&quot;margin:0&quot;&gt;Join R&amp;amp;D&amp;nbsp;now&lt;/p&gt;"
+    assert html_to_text(encoded) == "Join R&D now"
+
+
+def test_keeps_text_that_only_looks_like_markup():
+    text = "a < b, <3 years of C++, send to <your name> <jane@x.com>"
+    assert html_to_text(text) == text
+
+
+def test_job_descriptions_are_cleaned_on_construction():
+    job = Job(
+        id="a:1",
+        company="A",
+        title="T",
+        location="",
+        url="u",
+        posted_on="",
+        source="apple",
+        description="<p>Tom &amp; Jerry</p>",
+    )
+    assert job.description == "Tom & Jerry"
