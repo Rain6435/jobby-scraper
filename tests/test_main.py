@@ -1234,6 +1234,30 @@ def test_disabled_company_is_skipped_and_its_jobs_removed_in_a_sharded_run(
     assert db_job_ids(db_url) == {"acme:1", "gamma:1"}
 
 
+def test_sharded_run_keeps_postings_stored_under_an_employers_own_name(tmp_path: Path) -> None:
+    """Boards like usajobs store postings under the real employer, a name that
+    isn't in config.json. Cleaning up disabled companies must not take those:
+    on prod that was 14,179 live postings, deleted at the end of every run."""
+    companies: list[CompanyConfig] = [{"name": n, "board": "stub"} for n in ("USAJobs", "Gone")]
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=companies,
+        jobs_by_company={
+            "USAJobs": [job("Indian Health Service", "usajobs:1")],
+            "Gone": [job("Gone", "gone:1")],
+        },
+    )
+    assert main_module.run(database=db_url, deps=deps, shard_size=1) == 0
+
+    companies[1]["disabled"] = "board answers 404"
+    companies.append({"name": "Acme", "board": "stub"})
+    jobs_by_company_state["Acme"] = [job("Acme", "acme:1")]
+    write_config(deps.config_path, companies)
+
+    assert main_module.run(database=db_url, deps=deps, shard_size=1) == 0
+    assert db_job_ids(db_url) == {"usajobs:1", "acme:1"}
+
+
 def test_disabled_company_still_runs_with_company_flag(tmp_path: Path) -> None:
     db_url, deps = setup_run(
         tmp_path,
