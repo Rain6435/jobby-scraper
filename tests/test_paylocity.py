@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import responses
 
 from scraper.boards.paylocity import PaylocityScraper
@@ -65,3 +66,11 @@ def test_handles_empty_paylocity_feed() -> None:
 
     jobs = PaylocityScraper(COMPANY).fetch_jobs()
     assert jobs == []
+
+
+@responses.activate
+def test_unexpected_response_type_raises() -> None:
+    responses.get(FEED_URL, body=json.dumps([]), content_type="application/json")
+
+    with pytest.raises(ValueError, match="unexpected response type list"):
+        PaylocityScraper(COMPANY).fetch_jobs()

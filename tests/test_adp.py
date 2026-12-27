@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import responses
 
 from scraper.boards.adp import AdpScraper
@@ -89,3 +90,13 @@ def test_handles_empty_adp_response() -> None:
 
     jobs = AdpScraper(COMPANY).fetch_jobs()
     assert jobs == []
+
+
+@responses.activate
+def test_empty_body_raises() -> None:
+    responses.get(
+        f"{API_URL}?cid=c020d588-4c90-4824-8ba6-b08e2fce13ec&ccId=19000101_000001&lang=en_US",
+        body="",
+    )
+    with pytest.raises(ValueError, match="empty response body"):
+        AdpScraper(COMPANY).fetch_jobs()

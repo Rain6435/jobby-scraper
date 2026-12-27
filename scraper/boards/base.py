@@ -104,6 +104,14 @@ def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.S
     return session
 
 
+class RetryLaterError(RuntimeError):
+    """The board refused for now (e.g. a security check), not for good.
+
+    The company counts as failed and keeps its stored postings, and main.py
+    tries it once more at the end of the batch.
+    """
+
+
 # How long get_json_with_retry() waits before asking again after an answer
 # that isn't JSON. Module-level so tests can set it to 0.
 NON_JSON_RETRY_DELAY_S = 3.0

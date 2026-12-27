@@ -181,8 +181,7 @@ class PhenomScraper(BaseScraper):
         company: PhenomConfig = cast(PhenomConfig, self.company)
         raw_url = company.get("url", "")
         if not raw_url:
-            log.warning("%s: missing 'url' in configuration", self.name)
-            return []
+            raise ValueError("missing 'url' in configuration")
 
         portal_url, search_url = normalize_urls(raw_url)
         max_pages = company.get("max_pages", DEFAULT_MAX_PAGES)

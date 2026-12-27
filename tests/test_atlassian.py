@@ -1,9 +1,14 @@
+import html
+import json
+
+import pytest
 import responses
 
 from scraper.boards.atlassian import (
-    LISTINGS_URL,
+    ALL_JOBS_URL,
     AtlassianScraper,
     clean_atlassian_location,
+    extract_job_entries,
     parse_atlassian_date,
 )
 from scraper.config_types import AtlassianConfig
@@ -77,12 +82,23 @@ def _sample_postings() -> list[dict[str, object]]:
     ]
 
 
+def _page(postings: list[dict[str, object]]) -> str:
+    """The all-jobs page as Atlassian serves it: jobs embedded as JSON."""
+    data = {"props": {"pageProps": {"jobs": postings, "total": len(postings)}}}
+    return (
+        '<html><head><script>var analytics = {"a": [1, 2]};</script></head><body>'
+        '<script id="__NEXT_DATA__" type="application/json">'
+        + json.dumps(data)
+        + "</script></body></html>"
+    )
+
+
 @responses.activate
 def test_fetches_jobs_successfully():
     responses.add(
         responses.GET,
-        LISTINGS_URL,
-        json=_sample_postings(),
+        ALL_JOBS_URL,
+        body=_page(_sample_postings()),
         status=200,
     )
 
@@ -116,8 +132,8 @@ def test_fetches_jobs_successfully():
 def test_filters_by_category():
     responses.add(
         responses.GET,
-        LISTINGS_URL,
-        json=_sample_postings(),
+        ALL_JOBS_URL,
+        body=_page(_sample_postings()),
         status=200,
     )
 
@@ -137,8 +153,8 @@ def test_filters_by_category():
 def test_filters_by_location():
     responses.add(
         responses.GET,
-        LISTINGS_URL,
-        json=_sample_postings(),
+        ALL_JOBS_URL,
+        body=_page(_sample_postings()),
         status=200,
     )
 
@@ -154,8 +170,8 @@ def test_filters_by_location():
 def test_filters_by_keyword():
     responses.add(
         responses.GET,
-        LISTINGS_URL,
-        json=_sample_postings(),
+        ALL_JOBS_URL,
+        body=_page(_sample_postings()),
         status=200,
     )
 
@@ -168,17 +184,43 @@ def test_filters_by_keyword():
 
 
 @responses.activate
-def test_handles_empty_response():
-    responses.add(
-        responses.GET,
-        LISTINGS_URL,
-        json=[],
-        status=200,
-    )
+def test_page_without_job_data_raises():
+    page = '<html><a href="https://careers-apac-atlassian.icims.com/jobs/1/x/job">x</a></html>'
+    responses.add(responses.GET, ALL_JOBS_URL, body=page, status=200)
 
-    scraper = AtlassianScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-    assert jobs == []
+    with pytest.raises(ValueError, match="no readable job data.*1 iCIMS job links"):
+        AtlassianScraper(COMPANY).fetch_jobs()
+
+
+def test_extracts_entries_from_a_js_assignment():
+    posts = _sample_postings()
+    page = f'<script>window.__CAREERS__ = {{"jobs": {json.dumps(posts)}, "n": 3}};</script>'
+    entries = extract_job_entries(page)
+    assert entries is not None
+    assert [e.get("id") for e in entries] == [27075, 25583, 26001]
+
+
+def test_extracts_entries_from_html_escaped_attribute():
+    posts = _sample_postings()
+    escaped = html.escape(json.dumps({"jobs": posts}), quote=True)
+    page = f'<div data-props="{escaped}"></div>'
+    entries = extract_job_entries(page)
+    assert entries is not None
+    assert len(entries) == 3
+
+
+def test_extracts_entries_from_an_escaped_js_string():
+    posts = _sample_postings()
+    inner = json.dumps(posts).replace('"', '\\"')
+    page = f'<script>var data = JSON.parse("{inner}");</script>'
+    entries = extract_job_entries(page)
+    assert entries is not None
+    assert len(entries) == 3
+
+
+def test_ignores_lists_that_are_not_jobs():
+    page = '<script>{"nav": [{"id": 1, "title": "Home"}], "applyUrl": "x"}</script>'
+    assert extract_job_entries(page) is None
 
 
 def test_clean_atlassian_location():

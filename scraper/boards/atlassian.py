@@ -1,12 +1,16 @@
 """Atlassian careers scraper (atlassian.com/company/careers).
 
-Atlassian serves all open job postings in a single unauthenticated JSON payload:
+Atlassian's jobs now live on iCIMS. Its old listings endpoint
+(/endpoint/careers/listings) answers [] since December 2026, but the public
+all-jobs page still embeds every posting as JSON:
 
-    Endpoint: GET https://www.atlassian.com/endpoint/careers/listings
+    GET https://www.atlassian.com/company/careers/all-jobs
 
-Each posting record in the response array includes the full job description
-(overview, responsibilities, qualifications, compensation), structured location
-strings, category taxonomy, employment type, and portal update timestamps.
+Each entry carries id, title, category, locations, applyUrl (iCIMS) and, when
+present, the description parts, portalJobPost.portalUrl and its updatedDate.
+extract_job_entries() finds that list wherever the page embeds it (a JSON
+script tag, a JS assignment, or HTML-escaped JSON in an attribute) instead of
+relying on one variable name. A page with no readable job data raises.
 
 Config entry:
     {"board": "atlassian", "name": "Atlassian"}
@@ -17,6 +21,8 @@ Config entry:
 
 from __future__ import annotations
 
+import html
+import json
 import logging
 import re
 from datetime import UTC, datetime
@@ -27,7 +33,8 @@ from scraper.boards.greenhouse import relative_day_text
 from scraper.models import Job
 from scraper.text import html_to_text
 
-LISTINGS_URL = "https://www.atlassian.com/endpoint/careers/listings"
+ALL_JOBS_URL = "https://www.atlassian.com/company/careers/all-jobs"
+_ICIMS_JOB_LINK = re.compile(r"icims\.com/jobs/\d+")
 TIMEOUT = 20
 
 log = logging.getLogger("scraper.atlassian")
@@ -93,6 +100,76 @@ def parse_atlassian_date(date_str: str | None) -> datetime | None:
         return None
 
 
+def _has_id_and_title(value: object) -> bool:
+    if not isinstance(value, dict):
+        return False
+    entry = cast(dict[str, object], value)
+    return "id" in entry and "title" in entry
+
+
+def _is_job_list(items: list[object]) -> bool:
+    """Every item has an id and a title, and at least one an applyUrl (some
+    postings carry only portalJobPost), which tells jobs from e.g. a nav menu."""
+    return (
+        bool(items)
+        and all(_has_id_and_title(x) for x in items)
+        and any("applyUrl" in cast(dict[str, object], x) for x in items)
+    )
+
+
+def _job_lists(value: object) -> list[list[object]]:
+    """Every list inside value whose items are all job entries."""
+    found: list[list[object]] = []
+    stack: list[object] = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            items = cast(list[object], item)
+            if _is_job_list(items):
+                found.append(items)
+                continue
+            stack.extend(items)
+        elif isinstance(item, dict):
+            stack.extend(cast(dict[str, object], item).values())
+    return found
+
+
+def extract_job_entries(page: str) -> list[AtlassianJobPost] | None:
+    """The largest embedded list of job entries on the page, or None if none.
+
+    Tries each place JSON can start (``[`` or ``{``) in the page as written,
+    with HTML entities decoded, and with escaped quotes undone (JSON inside a
+    JS string), and keeps the largest list of entries that have id, title and
+    applyUrl. Positions are only tried shortly before an ``"applyUrl"``.
+    """
+    decoder = json.JSONDecoder()
+    best: list[object] = []
+    variants = [page, html.unescape(page), page.replace('\\"', '"')]
+    for text in dict.fromkeys(variants):
+        first_key = text.find('"applyUrl"')
+        if first_key < 0:
+            continue
+        # JSON holding the jobs starts before the first applyUrl; look back a
+        # bounded distance so a large page stays cheap.
+        window_start = max(0, first_key - 200_000)
+        for match in re.finditer(r"[\[{]", text[window_start:first_key]):
+            pos = window_start + match.start()
+            try:
+                value, _ = decoder.raw_decode(text, pos)
+            except ValueError:
+                continue
+            for items in _job_lists(value):
+                if len(items) > len(best):
+                    best = items
+            if best:
+                break
+        if best:
+            break
+    if not best:
+        return None
+    return cast(list[AtlassianJobPost], best)
+
+
 class AtlassianScraper(BaseScraper):
     source = "atlassian"
 
@@ -100,7 +177,7 @@ class AtlassianScraper(BaseScraper):
         session = make_session()
         session.headers.update(
             {
-                "Accept": "application/json, text/plain, */*",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                 "User-Agent": (
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -112,17 +189,26 @@ class AtlassianScraper(BaseScraper):
         location_filter = cast(str, self.company.get("location") or "").strip().lower()
         keyword_filter = cast(str, self.company.get("keyword") or "").strip().lower()
 
-        log.debug("%s: fetching listings from %s", self.name, LISTINGS_URL)
-        resp = session.get(LISTINGS_URL, timeout=TIMEOUT)
+        log.debug("%s: fetching all-jobs page from %s", self.name, ALL_JOBS_URL)
+        resp = session.get(ALL_JOBS_URL, timeout=TIMEOUT)
         resp.raise_for_status()
+        resp.encoding = resp.encoding or "utf-8"
+        page = resp.text
 
-        raw: object = resp.json()
-        if not isinstance(raw, list):
-            log.warning("%s: unexpected response type %s", self.name, type(raw))
-            return []
-
-        postings = cast(list[AtlassianJobPost], raw)
-        log.debug("%s: received %d postings from API", self.name, len(postings))
+        found = extract_job_entries(page)
+        links = len(set(_ICIMS_JOB_LINK.findall(page)))
+        if found is None:
+            # Raised, not "0 jobs": the page changed and we can't read it.
+            raise ValueError(
+                f"no readable job data on the Atlassian all-jobs page ({links} iCIMS job links)"
+            )
+        postings = found
+        log.debug(
+            "%s: found %d embedded postings (%d distinct iCIMS links on the page)",
+            self.name,
+            len(postings),
+            links,
+        )
 
         jobs: list[Job] = []
         now = datetime.now(UTC)

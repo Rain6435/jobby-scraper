@@ -1,3 +1,4 @@
+import pytest
 import responses
 
 from scraper.boards.shopify import (
@@ -15,22 +16,16 @@ MOCK_HTML = """
 <body>
     <div class="p-3">
         <a class="group" href="/careers/senior-lead-federal-government-affairs-us_7d3f4fe7-7a8c-4919-b181-74f2f6f3c6d8">
-            <h4 class="font-bold text-xl grow">Senior Lead, Federal Government Affairs (US)</h4>
-            <div class="flex items-center gap-1 location">
-                <span class="text-sm uppercase text-[#1338bf] font-bold">Remote - Americas</span>
-            </div>
+            <h3 id="job-7d3f4fe7-7a8c-4919-b181-74f2f6f3c6d8-title" class="text-xl">Senior Lead, <em>Federal</em> Government Affairs (US)</h3>
+            <p id="job-7d3f4fe7-7a8c-4919-b181-74f2f6f3c6d8-location">Remote - Americas</p>
         </a>
         <a class="group" href="/careers/head-of-merch-programs_11a67059-84b1-406e-a5b9-11e509f3d52c">
-            <h4 class="font-bold text-xl grow">Head of Merch Programs</h4>
-            <div class="flex items-center gap-1 location">
-                <span class="text-sm uppercase text-[#1338bf] font-bold">Remote - Canada</span>
-            </div>
+            <h3 id="r1-11a67059-84b1-406e-a5b9-11e509f3d52c-title">Head of Merch Programs</h3>
+            <p id="r1-11a67059-84b1-406e-a5b9-11e509f3d52c-location">Remote - Canada</p>
         </a>
         <a class="group" href="/careers/developer-relations-lead_22a67059-84b1-406e-a5b9-11e509f3d52d">
-            <h4 class="font-bold text-xl grow">Developer Relations Lead</h4>
-            <div class="flex items-center gap-1 location">
-                <span class="text-sm uppercase text-[#1338bf] font-bold">Toronto</span>
-            </div>
+            <h3 id="x-22a67059-84b1-406e-a5b9-11e509f3d52d-title">Developer Relations Lead</h3>
+            <p id="x-22a67059-84b1-406e-a5b9-11e509f3d52d-location">Toronto</p>
         </a>
     </div>
 </body>
@@ -147,3 +142,26 @@ def test_parse_shopify_detail():
     date, desc = parse_shopify_detail(MOCK_DETAIL_JSON)
     assert date == "2026-08-10"
     assert desc == "Drive federal government affairs for Shopify across North America."
+
+
+OLD_MARKUP_HTML = """
+<a href="/careers/head-of-merch-programs_11a67059-84b1-406e-a5b9-11e509f3d52c">
+    <h4 class="font-bold">Head of Merch Programs</h4>
+    <span class="uppercase">Remote - Canada</span>
+</a>
+"""
+
+
+@responses.activate
+def test_job_links_that_cannot_be_read_raise():
+    responses.add(responses.GET, CAREERS_URL, body=OLD_MARKUP_HTML, status=200)
+
+    with pytest.raises(ValueError, match="1 job links but none could be read"):
+        ShopifyScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_page_without_job_links_is_zero_jobs():
+    responses.add(responses.GET, CAREERS_URL, body="<html><p>No openings</p></html>", status=200)
+
+    assert ShopifyScraper(COMPANY).fetch_jobs() == []

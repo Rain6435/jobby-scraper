@@ -47,49 +47,79 @@ class RawShopifyItem(TypedDict):
 
 
 class ShopifyListParser(HTMLParser):
+    """Collect job links (``<a href="/careers/<slug>_<uuid>">``) with their title
+    and location.
+
+    Inside each link the title is the element whose id ends in
+    ``<uuid>-title`` and the location the one ending in ``<uuid>-location``
+    (``<h3>`` and ``<p>`` as of December 2026). They are matched on those id
+    endings, never on tag names or CSS classes, which change with redesigns:
+    the old ``<h4>``/``<span class="uppercase">`` match found 0 of 123 jobs.
+    """
+
     def __init__(self) -> None:
         super().__init__()
         self.jobs: list[RawShopifyItem] = []
+        self.job_links = 0
         self.current_job: RawShopifyItem | None = None
-        self.in_h4 = False
-        self.in_loc = False
+        # The field being read ("title"/"location"), the tag it sits in, and
+        # how many of that tag are open inside it, so nested tags don't end it.
+        self._field: str | None = None
+        self._field_tag = ""
+        self._field_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attrs_dict = dict(attrs)
         href = attrs_dict.get("href")
-        if tag == "a" and href and "/careers/" in href:
-            if "_" in href:
-                slug, _, jid = href.rpartition("/")[-1].rpartition("_")
-                if len(jid) == 36:
-                    self.current_job = {
-                        "path": href,
-                        "slug": slug,
-                        "id": jid,
-                        "title": "",
-                        "location": "",
-                    }
-        elif self.current_job:
-            if tag == "h4":
-                self.in_h4 = True
-            elif tag == "span" and "uppercase" in (attrs_dict.get("class") or ""):
-                self.in_loc = True
+        if tag == "a" and href and "/careers/" in href and "_" in href:
+            slug, _, jid = href.split("?")[0].rpartition("/")[-1].rpartition("_")
+            if len(jid) == 36:
+                self.job_links += 1
+                self.current_job = {
+                    "path": href.split("?")[0],
+                    "slug": slug,
+                    "id": jid,
+                    "title": "",
+                    "location": "",
+                }
+                return
+        if self.current_job is None:
+            return
+        if self._field is not None:
+            if tag == self._field_tag:
+                self._field_depth += 1
+            return
+        element_id = attrs_dict.get("id") or ""
+        jid = self.current_job["id"]
+        if element_id.endswith(f"{jid}-title"):
+            self._field, self._field_tag, self._field_depth = "title", tag, 1
+        elif element_id.endswith(f"{jid}-location"):
+            self._field, self._field_tag, self._field_depth = "location", tag, 1
 
     def handle_endtag(self, tag: str) -> None:
+        if self._field is not None and tag == self._field_tag:
+            self._field_depth -= 1
+            if self._field_depth == 0:
+                self._field = None
+            return
         if tag == "a" and self.current_job:
             if self.current_job["title"]:
                 self.jobs.append(self.current_job)
             self.current_job = None
-        elif tag == "h4":
-            self.in_h4 = False
-        elif tag == "span":
-            self.in_loc = False
+            self._field = None
 
     def handle_data(self, data: str) -> None:
-        if self.current_job:
-            if self.in_h4:
-                self.current_job["title"] += data.strip()
-            elif self.in_loc:
-                self.current_job["location"] += data.strip()
+        if self.current_job is None or self._field is None:
+            return
+        text = " ".join(data.split())
+        if not text:
+            return
+        if self._field == "title":
+            cur = self.current_job["title"]
+            self.current_job["title"] = f"{cur} {text}" if cur else text
+        else:
+            cur = self.current_job["location"]
+            self.current_job["location"] = f"{cur} {text}" if cur else text
 
 
 def clean_shopify_location(raw: str) -> str:
@@ -150,7 +180,18 @@ class ShopifyScraper(BaseScraper):
         parser = ShopifyListParser()
         parser.feed(resp.text)
 
-        log.debug("%s: parsed %d postings from HTML", self.name, len(parser.jobs))
+        log.debug(
+            "%s: parsed %d postings from %d job links",
+            self.name,
+            len(parser.jobs),
+            parser.job_links,
+        )
+        if parser.job_links and not parser.jobs:
+            # The page lists jobs we can't read: the markup changed. Raise, so
+            # stored postings are kept instead of being deleted as "0 jobs".
+            raise ValueError(
+                f"Shopify careers page has {parser.job_links} job links but none could be read"
+            )
 
         filtered_items: list[RawShopifyItem] = []
         for item in parser.jobs:

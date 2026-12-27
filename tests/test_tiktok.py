@@ -1,6 +1,7 @@
 import json
 from typing import cast
 
+import pytest
 import responses
 from requests import PreparedRequest
 
@@ -171,10 +172,8 @@ def test_handles_api_error_code():
         status=200,
     )
 
-    scraper = TikTokScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-
-    assert jobs == []
+    with pytest.raises(RuntimeError, match="10001"):
+        TikTokScraper(COMPANY).fetch_jobs()
 
 
 @responses.activate

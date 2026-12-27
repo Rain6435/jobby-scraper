@@ -86,7 +86,7 @@ class OracleCloudScraper(BaseScraper):
                 f"{self.name} page offset {offset}",
             )
             if not isinstance(raw_json, dict):
-                break
+                raise ValueError(f"unexpected response type {type(raw_json).__name__}")
 
             data = cast(OracleResponse, raw_json)
             items = data.get("items", [])

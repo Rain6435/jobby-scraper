@@ -68,7 +68,8 @@ class PaylocityScraper(BaseScraper):
 
         raw_json: object = resp.json()
         if not isinstance(raw_json, dict):
-            return []
+            # Raised, not swallowed: an unreadable answer is not "0 jobs".
+            raise ValueError(f"unexpected response type {type(raw_json).__name__}")
 
         data = cast(PaylocityResponse, raw_json)
         job_items = data.get("jobs", [])

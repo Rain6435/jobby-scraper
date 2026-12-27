@@ -124,13 +124,12 @@ class AmazonScraper(BaseScraper):
 
             raw: object = resp.json()
             if not isinstance(raw, dict):
-                log.warning("%s: unexpected response type %s", self.name, type(raw))
-                break
+                # Raised, not swallowed: an unreadable page is not "no more jobs".
+                raise ValueError(f"unexpected response type {type(raw).__name__}")
 
             data = cast(AmazonResponse, raw)
             if err := data.get("error"):
-                log.warning("%s: API returned error: %s", self.name, err)
-                break
+                raise RuntimeError(f"Amazon API returned error: {err}")
 
             hits = data.get("hits") or 0
             raw_jobs = data.get("jobs") or []

@@ -67,8 +67,9 @@ class SuccessFactorsScraper(BaseScraper):
         try:
             root = ET.fromstring(resp.content)
         except ET.ParseError as e:
-            log.warning("%s: failed to parse RSS XML: %s", self.name, e)
-            return []
+            # Raised, not swallowed: an unreadable feed is not "0 jobs" (seen
+            # on AkzoNobel, December 2026, which then lost every posting).
+            raise ValueError(f"failed to parse RSS XML: {e}") from e
 
         channel = root.find("channel")
         items = channel.findall("item") if channel is not None else root.findall(".//item")

@@ -20,10 +20,11 @@ When a 2xx answer is empty or not JSON (seen now and then on Oracle Cloud and Ba
 
 ## Workday's security check
 
-Since December 2026 most Workday tenants on the `wd1`, `wd3` and `wd5` data centres now and then answer 429 with Cloudflare's "Security Check" HTML page instead of JSON. It follows the data centre in the host name, not the company. The Workday board therefore handles 429 itself instead of through `make_session()`:
+Since December 2026 most Workday tenants (on `wd1`, `wd3`, `wd5` and also hosts like `nxp.myworkdayjobs.com`) now and then answer 429 with Cloudflare's "Security Check" HTML page instead of JSON. It follows the data centre in the host name, not the company. The Workday board therefore handles 429 itself instead of through `make_session()`:
 
 - At most `SCRAPER_WORKDAY_DC_CONCURRENCY` requests (default 8) go to one data centre at once, across every company on it.
-- When a data centre answers with the security check, the log says so once, and every company on it fails at once for `SCRAPER_WORKDAY_DC_COOLDOWN_S` seconds (default 600) instead of retrying into it. Those companies keep their stored jobs.
+- When a data centre answers with the security check, the log says so once and that data centre is paused for `SCRAPER_WORKDAY_DC_PAUSE_S` seconds (default 20). Requests from every company on it wait out the pause, then go ahead: one company's block doesn't fail the others.
+- The blocked request is sent again after the pause, so a large company resumes from the page that was blocked instead of starting over. It gives up after 4 blocks of the same request, or when waiting would pass the company's budget (`SCRAPER_WORKDAY_BLOCK_BUDGET_S`, default 75, under the 120 s per-company timeout). The company then counts as failed, keeps its stored jobs, and is **tried once more at the end of its batch**. A partial list is never stored.
 - An ordinary 429 (no challenge page) is retried up to 4 times, honoring `Retry-After`.
 
 Getting around the check is not the goal; this only stops the scraper from making it worse.
