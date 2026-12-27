@@ -1035,21 +1035,25 @@ def run(
             exit_code = 130
 
     # A sharded write only touches its own shard's companies, so jobs of a
-    # company that was disabled or removed from config.json would otherwise
-    # stay in the pool forever. (An unsharded full run replaces everything,
-    # so it drops them already.)
+    # disabled company would otherwise stay in the pool forever. (An unsharded
+    # full run replaces everything, so it drops them already.)
+    #
+    # Only names marked "disabled", never "every stored name that isn't in
+    # config.json": boards such as usajobs, quebec_emploi, gc_jobs and
+    # climatebase store each posting under its real employer, and those names
+    # are never in config.json. A company deleted from config.json therefore
+    # keeps its stored jobs; mark it disabled first to have them removed.
     if company is None and limit is None and database and len(shards) > 1 and exit_code != 130:
-        enabled_names = {c["name"] for c in all_companies}
-        stale = set(job_counts_by_company) - enabled_names
+        stale = set(job_counts_by_company) & set(disabled)
         if stale:
             log.info(
-                "Removing stored jobs of %d compan%s no longer scraped: %s",
+                "Removing stored jobs of %d disabled compan%s: %s",
                 len(stale),
                 "y" if len(stale) == 1 else "ies",
                 ", ".join(sorted(stale)),
             )
             if not deps.write_jobs(database, [], set(), scope_companies=stale):
-                log.error("Could not remove jobs of companies no longer scraped")
+                log.error("Could not remove jobs of disabled companies")
                 exit_code = 1
 
     # A caller invoking this as a subprocess (job_pipeline's
