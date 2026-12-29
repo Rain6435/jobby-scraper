@@ -28,6 +28,7 @@ from scraper.boards.meta import MetaScraper
 from scraper.boards.microsoft import MicrosoftScraper
 from scraper.boards.netflix import NetflixScraper
 from scraper.boards.oraclecloud import OracleCloudScraper
+from scraper.boards.paradox import ParadoxScraper
 from scraper.boards.paylocity import PaylocityScraper
 from scraper.boards.personio import PersonioScraper
 from scraper.boards.phenom import PhenomScraper
@@ -70,6 +71,7 @@ SCRAPERS = {
     GovernmentJobsScraper.source: GovernmentJobsScraper,
     ReliefwebScraper.source: ReliefwebScraper,
     OracleCloudScraper.source: OracleCloudScraper,
+    ParadoxScraper.source: ParadoxScraper,
     SuccessFactorsScraper.source: SuccessFactorsScraper,
     AdpScraper.source: AdpScraper,
     PaylocityScraper.source: PaylocityScraper,

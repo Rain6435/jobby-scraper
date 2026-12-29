@@ -8700,6 +8700,187 @@
       "company": "teradyne",
       "domain": "jobs.teradyne.com",
       "logo": "data/logos/teradyne.svg"
+    },
+    {
+      "name": "Arctic Wolf",
+      "board": "workday",
+      "url": "https://arcticwolf.wd1.myworkdayjobs.com/wday/cxs/arcticwolf/External/jobs",
+      "careers_base": "https://arcticwolf.wd1.myworkdayjobs.com/External",
+      "logo": "data/logos/arctic-wolf.svg"
+    },
+    {
+      "name": "Jane App",
+      "board": "ashby",
+      "slug": "jane",
+      "logo": "data/logos/jane-app.svg"
+    },
+    {
+      "name": "Klue",
+      "board": "ashby",
+      "slug": "klue",
+      "logo": "data/logos/klue.svg"
+    },
+    {
+      "name": "Visier",
+      "board": "ashby",
+      "slug": "visier",
+      "logo": "data/logos/visier.svg"
+    },
+    {
+      "name": "Unbounce",
+      "board": "greenhouse",
+      "token": "unbounce",
+      "logo": "data/logos/unbounce.svg"
+    },
+    {
+      "name": "Traction Rec",
+      "board": "bamboohr",
+      "company": "tractionrec",
+      "logo": "data/logos/traction-rec.svg"
+    },
+    {
+      "name": "Docebo",
+      "board": "ashby",
+      "slug": "docebo",
+      "logo": "data/logos/docebo.svg"
+    },
+    {
+      "name": "Felix Health",
+      "board": "ashby",
+      "slug": "felix",
+      "logo": "data/logos/felix-health.svg"
+    },
+    {
+      "name": "Amilia",
+      "board": "recruitee",
+      "company": "amilia",
+      "logo": "data/logos/amilia.svg"
+    },
+    {
+      "name": "TouchBistro",
+      "board": "pinpoint",
+      "company": "touchbistro",
+      "logo": "data/logos/touchbistro.svg"
+    },
+    {
+      "name": "Vena Solutions",
+      "board": "pinpoint",
+      "company": "vena",
+      "logo": "data/logos/vena-solutions.svg"
+    },
+    {
+      "name": "Aspect Biosystems",
+      "board": "greenhouse",
+      "token": "aspectbiosystems",
+      "logo": "data/logos/aspect-biosystems.svg"
+    },
+    {
+      "name": "Questrade",
+      "board": "greenhouse",
+      "token": "questrade",
+      "logo": "data/logos/questrade.svg"
+    },
+    {
+      "name": "Brim Financial",
+      "board": "pinpoint",
+      "company": "brimfinancial",
+      "logo": "data/logos/brim-financial.svg"
+    },
+    {
+      "name": "PolicyMe",
+      "board": "lever",
+      "company": "policyme",
+      "logo": "data/logos/policyme.svg"
+    },
+    {
+      "name": "Zensurance",
+      "board": "lever",
+      "company": "zensurance",
+      "logo": "data/logos/zensurance.svg"
+    },
+    {
+      "name": "RioCan",
+      "board": "lever",
+      "company": "riocan",
+      "logo": "data/logos/riocan.svg"
+    },
+    {
+      "name": "Mejuri",
+      "board": "greenhouse",
+      "token": "mejuri",
+      "logo": "data/logos/mejuri.svg"
+    },
+    {
+      "name": "Knix",
+      "board": "lever",
+      "company": "knix",
+      "logo": "data/logos/knix.svg"
+    },
+    {
+      "name": "Metro Inc.",
+      "board": "smartrecruiters",
+      "company": "metroinc",
+      "logo": "data/logos/metro.svg"
+    },
+    {
+      "name": "Suncor Energy",
+      "board": "workday",
+      "url": "https://suncor.wd1.myworkdayjobs.com/wday/cxs/suncor/Suncor_External/jobs",
+      "careers_base": "https://suncor.wd1.myworkdayjobs.com/Suncor_External",
+      "logo": "data/logos/suncor-energy.svg"
+    },
+    {
+      "name": "Svante",
+      "board": "bamboohr",
+      "company": "svante",
+      "logo": "data/logos/svante.svg"
+    },
+    {
+      "name": "Kabam",
+      "board": "lever",
+      "company": "kabam",
+      "logo": "data/logos/kabam.svg"
+    },
+    {
+      "name": "WildBrain",
+      "board": "smartrecruiters",
+      "company": "wildbrain",
+      "logo": "data/logos/wildbrain.svg"
+    },
+    {
+      "name": "University of British Columbia (Staff)",
+      "board": "workday",
+      "url": "https://ubc.wd10.myworkdayjobs.com/wday/cxs/ubc/ubcstaffjobs/jobs",
+      "careers_base": "https://ubc.wd10.myworkdayjobs.com/ubcstaffjobs",
+      "logo": "data/logos/university-of-british-columbia-staff.svg"
+    },
+    {
+      "name": "University of British Columbia (Faculty)",
+      "board": "workday",
+      "url": "https://ubc.wd10.myworkdayjobs.com/wday/cxs/ubc/ubcfacultyjobs/jobs",
+      "careers_base": "https://ubc.wd10.myworkdayjobs.com/ubcfacultyjobs",
+      "logo": "data/logos/university-of-british-columbia-faculty.svg"
+    },
+    {
+      "name": "Loblaw Companies",
+      "board": "paradox",
+      "sitemap_url": "https://careers.loblaw.ca/sitemap.xml",
+      "default_country": "CA",
+      "logo": "data/logos/loblaw-companies.svg"
+    },
+    {
+      "name": "Shoppers Drug Mart",
+      "board": "paradox",
+      "sitemap_url": "https://careers.shoppersdrugmart.ca/sitemap.xml",
+      "default_country": "CA",
+      "logo": "data/logos/shoppers-drug-mart.svg"
+    },
+    {
+      "name": "Pharmaprix",
+      "board": "paradox",
+      "sitemap_url": "https://carrieres.pharmaprix.ca/sitemap.xml",
+      "default_country": "CA",
+      "logo": "data/logos/pharmaprix.svg"
     }
   ],
   "criteria": {

@@ -301,6 +301,7 @@ class WorkdayScraper(BaseScraper):
         company: WorkdayConfig = cast(WorkdayConfig, self.company)
         url = company["url"]
         careers_base = company.get("careers_base", "").rstrip("/")
+        search_text = company.get("search_text", "")
         detail_base = url[: -len("/jobs")] if url.endswith("/jobs") else url
         slug = self.slug
 
@@ -325,7 +326,7 @@ class WorkdayScraper(BaseScraper):
                     "appliedFacets": {},
                     "limit": PAGE_SIZE,
                     "offset": offset,
-                    "searchText": "",
+                    "searchText": search_text,
                 },
                 timeout=TIMEOUT,
                 deadline=deadline,

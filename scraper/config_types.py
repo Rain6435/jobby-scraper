@@ -34,6 +34,7 @@ class CompanyConfig(TypedDict):
 class WorkdayConfig(CompanyConfig):
     url: str
     careers_base: NotRequired[str]
+    search_text: NotRequired[str]
 
 
 class GreenhouseConfig(CompanyConfig):
@@ -218,6 +219,11 @@ class PhenomConfig(CompanyConfig):
     keyword: NotRequired[str]
     max_pages: NotRequired[int]
     fetch_details: NotRequired[bool]
+
+
+class ParadoxConfig(CompanyConfig):
+    sitemap_url: str
+    max_jobs: NotRequired[int]
 
 
 class JibeConfig(CompanyConfig):
