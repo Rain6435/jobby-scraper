@@ -6224,6 +6224,7 @@
     {
       "name": "EssilorLuxottica",
       "board": "successfactors",
+      "rows": 4000,
       "company": "essilorluxottica",
       "domain": "careers.essilorluxottica.com",
       "blurb": "Global leader in ophthalmic optics and eyewear design, manufacturing prescription lenses and iconic sunglasses brands worldwide.",
@@ -6400,6 +6401,7 @@
     {
       "name": "L3Harris",
       "board": "successfactors",
+      "rows": 4000,
       "company": "l3harris",
       "domain": "jobs.l3harris.com",
       "blurb": "Global aerospace and defense technology innovator delivering mission-critical communications, sensors, and electronic warfare systems.",
@@ -8449,6 +8451,7 @@
     {
       "name": "Cintas",
       "board": "successfactors",
+      "rows": 4000,
       "company": "cintas",
       "domain": "careers.cintas.com",
       "blurb": "Leading business services corporation providing corporate identity uniforms, facility services, first aid, and safety products.",

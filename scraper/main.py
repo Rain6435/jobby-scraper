@@ -73,7 +73,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from scraper.boards import SCRAPERS
-from scraper.boards.base import BaseScraper, RetryLaterError, session_scope
+from scraper.boards.base import BaseScraper, RefusedError, RetryLaterError, session_scope
 from scraper.config_types import CompanyConfig, ConfigFile
 from scraper.db import (
     checkpoint_wal,
@@ -497,8 +497,8 @@ def _run_batch(
         )
 
     zero_job_companies: list[str] = []  # list.append is thread-safe
-    # Names of companies a board refused only for now (RetryLaterError, e.g.
-    # Workday's security check): tried once more at the end of the batch.
+    # Names of companies a board refused only for now (RetryLaterError): tried
+    # once more at the end of the batch.
     retry_later_names: set[str] = set()  # set.add is thread-safe
 
     def scrape_one(company_cfg: CompanyConfig) -> list[Job] | None:
@@ -534,6 +534,9 @@ def _run_batch(
                         had,
                     )
             return jobs
+        except RefusedError as exc:
+            log.warning("%s: %s", company_cfg["name"], exc)
+            return None
         except RetryLaterError as exc:
             retry_later_names.add(company_cfg["name"])
             log.warning(

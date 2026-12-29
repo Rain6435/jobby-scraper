@@ -322,9 +322,18 @@ def full_sync(conn: sqlite3.Connection, dry_run: bool = False) -> dict[str, int]
         + "is_remote, town_id, town_name, town_lat, town_lon FROM jobscraper_pool"
     )
     pool_updates: list[tuple[object, ...]] = []
-    for pid, jsid, loc_str, cur_cc, cur_ccs, cur_rem, cur_tid, cur_tname, cur_tlat, cur_tlon in conn.execute(
-        select_sql
-    ).fetchall():
+    for (
+        pid,
+        jsid,
+        loc_str,
+        cur_cc,
+        cur_ccs,
+        cur_rem,
+        cur_tid,
+        cur_tname,
+        cur_tlat,
+        cur_tlon,
+    ) in conn.execute(select_sql).fetchall():
         if jsid in countries_by_job or jsid in primary_town_by_job or jsid in remote_by_job:
             new_cc = primary_cc_by_job.get(jsid) or cur_cc
             all_cc = set(countries_by_job.get(jsid, set()))
@@ -335,12 +344,7 @@ def full_sync(conn: sqlite3.Connection, dry_run: bool = False) -> dict[str, int]
             tid, tname, tlat, tlon = primary_town_by_job.get(
                 jsid, (cur_tid, cur_tname, cur_tlat, cur_tlon)
             )
-            if (
-                new_cc != cur_cc
-                or new_ccs != cur_ccs
-                or new_rem != cur_rem
-                or tid != cur_tid
-            ):
+            if new_cc != cur_cc or new_ccs != cur_ccs or new_rem != cur_rem or tid != cur_tid:
                 pool_updates.append((new_cc, new_ccs, new_rem, tid, tname, tlat, tlon, pid))
         else:
             # Orphan pool row without job_locations match
@@ -349,7 +353,9 @@ def full_sync(conn: sqlite3.Connection, dry_run: bool = False) -> dict[str, int]
             all_cc = set(parsed_cc) if parsed_cc else ({new_cc.upper()} if new_cc else set())
             new_ccs = f",{','.join(sorted(all_cc))}," if all_cc else None
             if new_cc != cur_cc or new_ccs != cur_ccs:
-                pool_updates.append((new_cc, new_ccs, cur_rem, cur_tid, cur_tname, cur_tlat, cur_tlon, pid))
+                pool_updates.append(
+                    (new_cc, new_ccs, cur_rem, cur_tid, cur_tname, cur_tlat, cur_tlon, pid)
+                )
                 stats["pool_orphan_updated"] += 1
 
     if pool_updates:
@@ -406,8 +412,15 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Report counts without writing")
     args = parser.parse_args()
 
-    if not args.backfill_null and not args.fix_mismatches and not args.sync_town_id and not args.full_sync:
-        parser.error("pass at least one of --backfill-null / --fix-mismatches / --sync-town-id / --full-sync")
+    if (
+        not args.backfill_null
+        and not args.fix_mismatches
+        and not args.sync_town_id
+        and not args.full_sync
+    ):
+        parser.error(
+            "pass at least one of --backfill-null / --fix-mismatches / --sync-town-id / --full-sync"
+        )
 
     db_path = Path(args.database)
     if not db_path.exists():

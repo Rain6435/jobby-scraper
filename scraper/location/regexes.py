@@ -413,9 +413,7 @@ LEADING_COUNTRY_PROV_SPACE_CITY_RE = re.compile(
 )
 
 # Leading "CA-<City>-..." where city is mixed-case (e.g. "CA-Toronto-York St 24/25").
-LEADING_CA_CITY_DASH_RE = re.compile(
-    r"^CA-([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.']*?)-"
-)
+LEADING_CA_CITY_DASH_RE = re.compile(r"^CA-([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.']*?)-")
 
 # "<City> - <CountryCode>" ("Guangzhou - CN", "Shanghai - CN", "Dublin - IE", "Manchester - GBR").
 CITY_DASH_COUNTRY_CODE_RE = re.compile(r"^([A-Za-zÀ-ÖØ-öø-ÿ\s.'-]+?)\s*-\s*([A-Za-z]{2,3})$")

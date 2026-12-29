@@ -154,7 +154,7 @@ def resolve_country_from_location(location: str | None) -> str | None:
             if loc_lower.endswith(suffix):
                 city_part = loc_stripped[: -len(suffix)].strip()
                 if city_part:
-                    location = f"{city_part}, {loc_stripped[-len(rname):]}"
+                    location = f"{city_part}, {loc_stripped[-len(rname) :]}"
                     break
 
     remote_suffix = LEADING_WORD_REMOTE_SUFFIX_RE.match(location)

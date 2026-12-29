@@ -104,8 +104,15 @@ def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.S
     return session
 
 
+class RefusedError(RuntimeError):
+    """The board turned us away and asking again in this run is pointless.
+
+    The company counts as failed and keeps its stored postings. No second try.
+    """
+
+
 class RetryLaterError(RuntimeError):
-    """The board refused for now (e.g. a security check), not for good.
+    """The board refused for now, not for good.
 
     The company counts as failed and keeps its stored postings, and main.py
     tries it once more at the end of the batch.

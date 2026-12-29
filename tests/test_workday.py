@@ -7,7 +7,7 @@ import pytest
 import responses
 
 from scraper.boards import workday as workday_module
-from scraper.boards.base import RetryLaterError
+from scraper.boards.base import RefusedError
 from scraper.boards.workday import (
     PAGE_SIZE,
     SECURITY_CHECK_ATTEMPTS,
@@ -460,25 +460,36 @@ def test_blocked_page_is_resumed_after_the_pause(clock: FakeClock) -> None:
     assert clock.slept == [20.0]
 
 
+def _first_page() -> None:
+    postings = [posting(rid=f"JR-{i}", path=f"/job/{i}") for i in range(PAGE_SIZE)]
+    responses.add(
+        responses.POST, COMPANY["url"], json={"total": PAGE_SIZE + 1, "jobPostings": postings}
+    )
+
+
 @responses.activate
-def test_persistent_security_check_fails_the_company(clock: FakeClock) -> None:
+def test_block_that_lasts_midway_fails_the_company(clock: FakeClock) -> None:
+    _first_page()
     _challenge()
     with pytest.raises(WorkdaySecurityCheck, match="security check"):
         WorkdayScraper(COMPANY).fetch_jobs()
-    assert len(responses.calls) == SECURITY_CHECK_ATTEMPTS
-    assert isinstance(WorkdaySecurityCheck("x"), RetryLaterError)
+    assert len(responses.calls) == 1 + SECURITY_CHECK_ATTEMPTS
+    assert isinstance(WorkdaySecurityCheck("x"), RefusedError)  # no second try
 
 
 @responses.activate
-def test_one_blocked_company_does_not_fail_others_on_its_data_centre(clock: FakeClock) -> None:
+def test_refused_first_request_gives_up_at_once_without_holding_up_others(
+    clock: FakeClock,
+) -> None:
     _challenge()
     with pytest.raises(WorkdaySecurityCheck):
         WorkdayScraper(COMPANY).fetch_jobs()
+    assert len(responses.calls) == 1
 
-    # Another wd3 company waits out the (short) pause, then goes ahead.
+    # Another company on the same data centre still gets its own chance.
     responses.add(responses.POST, OTHER_WD3["url"], json={"total": 0, "jobPostings": []})
     assert WorkdayScraper(OTHER_WD3).fetch_jobs() == []
-    assert len([c for c in responses.calls if c.request.url == OTHER_WD3["url"]]) == 1
+    assert clock.slept == []
 
 
 @responses.activate
@@ -486,10 +497,11 @@ def test_gives_up_when_waiting_would_pass_the_budget(
     clock: FakeClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SCRAPER_WORKDAY_BLOCK_BUDGET_S", "5")  # shorter than the 20 s pause
+    _first_page()
     _challenge()
     with pytest.raises(WorkdaySecurityCheck):
         WorkdayScraper(COMPANY).fetch_jobs()
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2
     assert clock.slept == []
 
 
