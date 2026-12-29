@@ -39,7 +39,7 @@ from __future__ import annotations
 from scraper.location.data import CA_PROVINCE_TOKENS, US_STATE_TOKENS
 from scraper.location.export import export_location_tables
 from scraper.location.parse import ParsedLocation, parse_location
-from scraper.location.resolve import resolve_country_from_location
+from scraper.location.resolve import resolve_countries_from_location, resolve_country_from_location
 
 __all__ = [
     "CA_PROVINCE_TOKENS",
@@ -47,5 +47,6 @@ __all__ = [
     "US_STATE_TOKENS",
     "export_location_tables",
     "parse_location",
+    "resolve_countries_from_location",
     "resolve_country_from_location",
 ]

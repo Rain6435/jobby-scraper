@@ -12,6 +12,7 @@ from scraper.location import (
     ParsedLocation,
     export_location_tables,
     parse_location,
+    resolve_countries_from_location,
     resolve_country_from_location,
 )
 from scraper.location.cleaning import clean_location_for_parsing  # used directly by tests
@@ -23,5 +24,6 @@ __all__ = [
     "clean_location_for_parsing",
     "export_location_tables",
     "parse_location",
+    "resolve_countries_from_location",
     "resolve_country_from_location",
 ]

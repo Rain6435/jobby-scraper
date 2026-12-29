@@ -224,15 +224,24 @@ def _match_towns(
     admin1_code. Returns the single matching town's id, or None if zero or
     more than one town matches — ambiguity is refused, never guessed.
     """
-    query = select(towns_table.c.id).where(
-        towns_table.c.country_code == country_code,
-        name_column == name,
+    query = (
+        select(towns_table.c.id, towns_table.c.population)
+        .where(
+            towns_table.c.country_code == country_code,
+            name_column == name,
+        )
+        .order_by(towns_table.c.population.desc())
     )
     if admin1_code is not None:
         query = query.where(towns_table.c.admin1_code == admin1_code)
     rows = conn.execute(query).fetchall()
     if len(rows) == 1:
         return rows[0].id
+    if len(rows) > 1 and admin1_code is None:
+        top_pop = int(rows[0].population or 0)
+        second_pop = int(rows[1].population or 0)
+        if top_pop >= 50_000 and top_pop >= 10 * max(second_pop, 1):
+            return rows[0].id
     return None
 
 

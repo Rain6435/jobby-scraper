@@ -77,11 +77,18 @@ def test_resolve_town_disambiguates_same_name_different_state_via_region():
     assert town_id == _town_id(conn, "Washington", "US", "DC")
 
 
-def test_resolve_town_ambiguous_same_name_no_region_returns_none():
+def test_resolve_town_ambiguous_same_name_population_dominance():
     conn = _conn_with_gazetteer()
-    # No region signal at all here to disambiguate the 3 US "Washington"s.
+    # Washington, DC (pop >> 10x other US Washingtons) resolves via the
+    # population-dominance tie-breaker when no region signal is given.
     town_id = resolve_town(conn, city="Washington", region=None, country_code="US")
-    assert town_id is None
+    assert town_id == _town_id(conn, "Washington", "US", "DC")
+
+
+def test_resolve_town_dallas_no_region():
+    conn = _conn_with_gazetteer()
+    town_id = resolve_town(conn, city="Dallas", region=None, country_code="US")
+    assert town_id == _town_id(conn, "Dallas", "US", "TX")
 
 
 def test_resolve_town_disambiguates_via_full_state_name():

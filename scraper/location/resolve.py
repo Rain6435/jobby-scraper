@@ -15,6 +15,7 @@ from scraper.location.data import (
     BARE_ALPHA2_CODE_TO_COUNTRY,
     BARE_CITY_NAME_TO_COUNTRY,
     CA_PROVINCE_TOKENS,
+    CITY_REGION_COLLISION_TO_COUNTRY,
     COUNTRY_NAMES,
     ISO_NAME_TO_CODE,
     LOCATION_ALIASES,
@@ -23,6 +24,7 @@ from scraper.location.data import (
     US_STATE_TOKENS,
 )
 from scraper.location.regexes import (
+    CAN_SPACE_PROV_CITY_RE,
     COUNTRY_NAMES_COMBINED_RE,
     DESJARDINS_RE,
     DNU_PREFIX_RE,
@@ -30,6 +32,8 @@ from scraper.location.regexes import (
     FRENCH_STREET_ADDRESS_PREFIX_RE,
     HOME_OFFICE_STORE_RE,
     HUB_SUFFIX_RE,
+    LEADING_CA_CITY_DASH_RE,
+    LEADING_COUNTRY_PROV_SPACE_CITY_RE,
     LEADING_ISO2_DOT_RE,
     LEADING_ISO2_REGION_DASH_RE,
     LEADING_ISO3_RE,
@@ -49,11 +53,13 @@ from scraper.location.regexes import (
     TRAILING_ATTENDANCE_POLICY_RE,
     TRAILING_CA_POSTAL_CODE_RE,
     TRAILING_CITY_ADDRESS_RE,
+    TRAILING_CITY_OFFICE_SUFFIX_RE,
     TRAILING_FACILITY_NO_DASH_RE,
     TRAILING_MORE_RE,
     TRAILING_SHORT_CODE_RE,
     TRAILING_STATE_RE,
     TRAILING_STORE_SUFFIX_RE,
+    TRAILING_STREET_NAME_DASH_RE,
     TRAILING_UK_POSTAL_CODE_RE,
     TRAILING_ZIP_RE,
     UNIQLO_PREFIX_RE,
@@ -99,11 +105,57 @@ def resolve_country_from_location(location: str | None) -> str | None:
     location = TRAILING_SHORT_CODE_RE.sub("", location)
     location = TRAILING_ATTENDANCE_POLICY_RE.sub("", location)
     location = TRAILING_ADDRESS_RE.sub("", location)
+    location = TRAILING_STREET_NAME_DASH_RE.sub("", location)
     location = TRAILING_CITY_ADDRESS_RE.sub("", location)
+    m_office_suffix = TRAILING_CITY_OFFICE_SUFFIX_RE.search(location)
+    if m_office_suffix and not re.search(r"\bhome\s+office\s*$", location, re.IGNORECASE):
+        prefix = location[: m_office_suffix.start()].strip()
+        if prefix and not prefix.endswith(","):
+            location = prefix
     location = STREET_ADDRESS_PREFIX_RE.sub("", location)
     location = FRENCH_STREET_ADDRESS_PREFIX_RE.sub("", location)
     location = DNU_PREFIX_RE.sub("", location)
     location = TRAILING_STORE_SUFFIX_RE.sub("", location)
+
+    m_country_prov_space = LEADING_COUNTRY_PROV_SPACE_CITY_RE.match(location.strip())
+    if m_country_prov_space:
+        c_code, prov, city_seg = (
+            m_country_prov_space.group(1).upper(),
+            m_country_prov_space.group(2).strip(),
+            m_country_prov_space.group(3).strip(),
+        )
+        valid_prov = (
+            (prov.lower() in CA_PROVINCE_TOKENS)
+            if c_code == "CA"
+            else (prov.lower() in US_STATE_TOKENS)
+        )
+        if valid_prov:
+            location = f"{city_seg}, {prov}, {c_code}"
+
+    m_ca_city_dash = LEADING_CA_CITY_DASH_RE.match(location.strip())
+    if m_ca_city_dash and not LEADING_ISO2_REGION_DASH_RE.match(location.strip()):
+        city_seg = m_ca_city_dash.group(1).strip()
+        if BARE_CITY_NAME_TO_COUNTRY.get(city_seg.lower()) == "CA":
+            location = f"{city_seg}, CA"
+
+    can_space = CAN_SPACE_PROV_CITY_RE.match(location.strip())
+    if can_space and can_space.group(1).lower() in CA_PROVINCE_TOKENS:
+        location = f"{can_space.group(2).strip()}, {can_space.group(1).strip()}, CA"
+
+    if "," not in location:
+        loc_stripped = location.strip()
+        loc_lower = loc_stripped.lower()
+        for rname in sorted(
+            (tok for tok in (US_STATE_TOKENS | CA_PROVINCE_TOKENS) if len(tok) > 2),
+            key=len,
+            reverse=True,
+        ):
+            suffix = f" {rname}"
+            if loc_lower.endswith(suffix):
+                city_part = loc_stripped[: -len(suffix)].strip()
+                if city_part:
+                    location = f"{city_part}, {loc_stripped[-len(rname):]}"
+                    break
 
     remote_suffix = LEADING_WORD_REMOTE_SUFFIX_RE.match(location)
     if remote_suffix and remote_suffix.group(1).strip().lower() in (
@@ -147,10 +199,15 @@ def resolve_country_from_location(location: str | None) -> str | None:
         if code:
             return code
 
-    paren_tokens = [m.group(1).strip() for m in PAREN_RE.finditer(normalized)]
+    paren_tokens: list[str] = []
+    for m in PAREN_RE.finditer(normalized):
+        for part in re.split(r"[,/|;&]|\s+(?:and|or)\s+", m.group(1)):
+            part_s = part.strip()
+            if part_s:
+                paren_tokens.append(part_s)
     without_parens = PAREN_RE.sub(" ", normalized)
-    tokens = [t.strip() for t in re.split(r"[,/|]", without_parens) if t.strip()]
-    tokens += [t for t in paren_tokens if t]
+    tokens = [t.strip() for t in re.split(r"[,/|;]", without_parens) if t.strip()]
+    tokens += paren_tokens
 
     for token in tokens:
         # A handful of LOCATION_ALIASES keys are ALSO real US/CA town
@@ -191,10 +248,16 @@ def resolve_country_from_location(location: str | None) -> str | None:
     # for this exact last-two-tokens shape — does not touch any other
     # "ca" occurrence, so every ordinary "<City>, CA" California case
     # (the overwhelmingly common one) is untouched.
-    if len(tokens) >= 2 and tokens[-1] == "ca":
-        second_to_last = tokens[-2]
-        if second_to_last in CA_PROVINCE_TOKENS and second_to_last != "ca":
-            return "CA"
+    if len(tokens) >= 2:
+        has_explicit_non_ca_country = any(
+            (LOCATION_ALIASES.get(t) not in (None, "CA"))
+            or (ISO_NAME_TO_CODE.get(t) not in (None, "CA"))
+            for t in tokens
+        )
+        if not has_explicit_non_ca_country:
+            for i in range(len(tokens) - 1):
+                if tokens[i] in CA_PROVINCE_TOKENS and tokens[i] != "ca" and tokens[i + 1] == "ca":
+                    return "CA"
 
     # A handful of CA province names / US state names are also real city
     # names in the *other* country ("Ontario, California", "Yukon,
@@ -218,6 +281,13 @@ def resolve_country_from_location(location: str | None) -> str | None:
             last_ca_index = index
     if last_us_index != -1 or last_ca_index != -1:
         winning_index = last_us_index if last_us_index > last_ca_index else last_ca_index
+        winning_code = tokens[winning_index]
+        for token in tokens:
+            if token == winning_code:
+                continue
+            corrected = CITY_REGION_COLLISION_TO_COUNTRY.get((token, winning_code))
+            if corrected:
+                return corrected
         # An explicit, full country name spelled out as its own token
         # elsewhere in the string ("China" in "Shanghai, SD, China",
         # "Netherlands" in "Amsterdam, NH, Netherlands") is a stronger
@@ -377,6 +447,9 @@ def resolve_country_from_location(location: str | None) -> str | None:
     # ("Montreal Office" stays None; "Montreal, Canada" already resolved via
     # the name-matching tier above, long before reaching here).
     bare_city_code = BARE_CITY_NAME_TO_COUNTRY.get(normalized.strip())
+    if not bare_city_code:
+        without_parens_clean = re.sub(r"\s+", " ", without_parens).strip()
+        bare_city_code = BARE_CITY_NAME_TO_COUNTRY.get(without_parens_clean)
     if bare_city_code:
         return bare_city_code
 
@@ -407,3 +480,44 @@ def resolve_country_from_location(location: str | None) -> str | None:
             return code
 
     return None
+
+
+_MULTI_LOCATION_SPLIT_RE = re.compile(r"[;|/&]|\s+(?:and|or)\s+", re.IGNORECASE)
+
+
+def resolve_countries_from_location(location: str | None) -> list[str]:
+    """Extract all distinct ISO alpha-2 country codes from a location string,
+    preserving discovery order (e.g. 'Remote (United States | Canada)' ->
+    ['US', 'CA']). Returns [] when no country confidently matches.
+    """
+    if not location or not location.strip():
+        return []
+
+    codes: list[str] = []
+    seen: set[str] = set()
+
+    def _add(code: str | None) -> None:
+        if code and code not in seen:
+            seen.add(code)
+            codes.append(code)
+
+    _add(resolve_country_from_location(location))
+
+    # Split parenthesized multi-location lists (e.g. "Remote (United States | Canada)")
+    for m in PAREN_RE.finditer(location):
+        inner = m.group(1).strip()
+        if _MULTI_LOCATION_SPLIT_RE.search(inner):
+            for part in _MULTI_LOCATION_SPLIT_RE.split(inner):
+                part_s = part.strip()
+                if part_s:
+                    _add(resolve_country_from_location(part_s))
+
+    # Split top-level multi-location lists (e.g. "Remote, Canada; Remote, United States")
+    without_parens = PAREN_RE.sub(" ", location)
+    if _MULTI_LOCATION_SPLIT_RE.search(without_parens):
+        for part in _MULTI_LOCATION_SPLIT_RE.split(without_parens):
+            part_s = part.strip()
+            if part_s:
+                _add(resolve_country_from_location(part_s))
+
+    return codes

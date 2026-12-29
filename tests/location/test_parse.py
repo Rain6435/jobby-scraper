@@ -1306,10 +1306,11 @@ def test_round_5_noise_and_address_patterns():
     assert p_uk_post.country_code == "GB"
     assert resolve_country_from_location("5 Southampton Street, London WC2E 7HA") == "GB"
 
-    # Trailing address dash with suite commas
+    # Trailing address dash with suite commas (Houston now resolves via
+    # population-dominant bare city lookup).
     p_hou = parse_location("Houston - 1311 W. Sam Houston Pkwy N., Ste. 150 (10400)")
     assert p_hou.city == "Houston"
-    assert p_hou.country_code is None
+    assert p_hou.country_code == "US"
 
 
 def test_round_6_improvements():

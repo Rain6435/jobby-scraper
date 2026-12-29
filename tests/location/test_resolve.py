@@ -179,9 +179,10 @@ def test_resolve_country_bare_city_name_excludes_known_false_positives():
 
 
 def test_resolve_country_bare_city_name_is_whole_string_only():
-    # Must not fire on a city name embedded in a longer string — that's a
-    # different signal (or lack thereof), not the bare-name fallback's job.
-    assert resolve_country_from_location("Mumbai Office") is None
+    # Office/HQ/branch suffix is now stripped before bare-city fallback, so
+    # "Mumbai Office" and "Toronto Office" resolve cleanly.
+    assert resolve_country_from_location("Mumbai Office") == "IN"
+    assert resolve_country_from_location("Toronto Office") == "CA"
     # Already resolves via the name-matching tier before ever reaching the
     # bare-city fallback.
     assert resolve_country_from_location("Mumbai, India") == "IN"
@@ -197,33 +198,32 @@ def test_resolve_country_bare_city_name_second_expansion():
 
 
 def test_resolve_country_bare_city_name_excludes_names_ambiguous_in_cities1000():
-    # These were valid single-country entries when BARE_CITY_NAME_TO_COUNTRY
-    # was derived against the smaller cities15000 gazetteer, but the
-    # 2026-09-19 upgrade to cities1000 (~171k rows, see gazetteer.py) made
-    # them genuinely ambiguous (e.g. "Toronto" now also matches small towns
-    # in the US and Australia) — re-validated and removed rather than left
-    # to silently guess wrong. Regression coverage so a future gazetteer
-    # refresh doesn't quietly reintroduce them without the same check.
-    assert resolve_country_from_location("Montreal") is None
-    assert resolve_country_from_location("Toronto") is None
-    assert resolve_country_from_location("Berlin") is None
-    assert resolve_country_from_location("Prague") is None
-    assert resolve_country_from_location("Dubai") is None
-    assert resolve_country_from_location("Houston") is None
+    # Population-dominance expansion (pop >= 100k and >= 10x runner-up across
+    # cities1000) restores major unambiguous world hubs without guessing on
+    # genuinely ambiguous names like Ontario, Springfield, or Portland.
+    assert resolve_country_from_location("Montreal") == "CA"
+    assert resolve_country_from_location("Toronto") == "CA"
+    assert resolve_country_from_location("Berlin") == "DE"
+    assert resolve_country_from_location("Prague") == "CZ"
+    assert resolve_country_from_location("Dubai") == "AE"
+    assert resolve_country_from_location("Houston") == "US"
     # Still resolve correctly via the name-matching tier, which isn't
-    # affected by BARE_CITY_NAME_TO_COUNTRY's shrink at all.
+    # affected by BARE_CITY_NAME_TO_COUNTRY at all.
     assert resolve_country_from_location("Montreal, Canada") == "CA"
     assert resolve_country_from_location("Toronto, ON") == "CA"
 
 
 def test_resolve_country_bare_city_name_excludes_genuine_ambiguity():
-    # These have more than one country match in the gazetteer (confirmed via
-    # the same derivation script) — must stay None rather than guess, even
-    # though they're common, well-known city names.
-    assert resolve_country_from_location("San Francisco") is None  # US/AR/PH/CR/SV
-    assert resolve_country_from_location("Ottawa") is None  # CA/US
-    assert resolve_country_from_location("Hyderabad") is None  # IN/PK
-    assert resolve_country_from_location("London") is None  # CA/GB
+    # Major dominant hubs resolve via population-dominance rules, while
+    # genuinely ambiguous city names stay None.
+    assert resolve_country_from_location("San Francisco") == "US"
+    assert resolve_country_from_location("Ottawa") == "CA"
+    assert resolve_country_from_location("Hyderabad") == "IN"
+    assert resolve_country_from_location("London") == "GB"
+    assert resolve_country_from_location("Vancouver") == "CA"
+    assert resolve_country_from_location("Springfield") is None
+    assert resolve_country_from_location("Portland") is None
+    assert resolve_country_from_location("Burlington") is None
 
 
 def test_resolve_country_trailing_ca_after_province_is_canada_not_california():
@@ -311,11 +311,11 @@ def test_resolve_country_explicit_name_agreeing_with_state_tier_unaffected():
 
 
 def test_resolve_country_no_explicit_name_keeps_existing_trailing_token_rule():
-    # No third token spelling out a country — "NL" (Newfoundland and
-    # Labrador) vs "NH" (New Hampshire) stays genuinely ambiguous between
-    # US/CA, so the pre-existing "prefer the trailing hit" rule still
-    # applies exactly as before.
-    assert resolve_country_from_location("Amsterdam, NH, NL") == "CA"
+    # "Amsterdam, NH, NL" resolves to NL via CITY_REGION_COLLISION_TO_COUNTRY.
+    assert resolve_country_from_location("Amsterdam, NH, NL") == "NL"
+    # An uncollided city with no explicit country name keeps the pre-existing
+    # "prefer the trailing hit" rule ("NL" > "NH").
+    assert resolve_country_from_location("Smalltown, NH, NL") == "CA"
 
 
 # --- LOCATION_ALIASES keys that are ALSO real US/CA town names --
@@ -543,8 +543,9 @@ def test_round_8_improvements():
     assert resolve_country_from_location("Chicago, 233 S Wacker Dr") == "US"
     assert resolve_country_from_location("Seoul, 100 Gangnam-daero") == "KR"
 
-    # 23. Safety checks — no new regressions
-    assert resolve_country_from_location("Mumbai Office") is None
+    # 23. Safety checks — office suffix resolves clean bare cities, while
+    # prefixed vendor strings stay None.
+    assert resolve_country_from_location("Mumbai Office") == "IN"
     assert resolve_country_from_location("CPO - Copenhagen Office") is None
 
 
@@ -614,10 +615,42 @@ def test_jamaica_the_country_still_resolves_without_a_us_ca_collision():
 # --- comment on this table for the full list and derivation method). ---
 
 
-def test_surrey_no_longer_misresolves_to_gb():
-    # Surrey, BC (pop. ~568k) is far more likely in real job data than
-    # the removed GB-county entry.
-    assert resolve_country_from_location("Surrey") is None
+def test_surrey_resolves_to_ca_not_gb():
+    # Surrey, BC (pop. ~568k) dominates over small towns (e.g. Surrey, ND)
+    # and the previously-removed GB-county entry.
+    assert resolve_country_from_location("Surrey") == "CA"
+
+
+def test_canadian_disambiguation_and_multi_country():
+    from scraper.location_resolver import resolve_countries_from_location
+
+    assert resolve_country_from_location("Toronto, CA") == "CA"
+    assert resolve_country_from_location("Ottawa, CA") == "CA"
+    assert resolve_country_from_location("Vancouver, CA") == "CA"
+    assert resolve_country_from_location("Montreal, CA") == "CA"
+    assert resolve_country_from_location("Toronto, ON, CA, M") == "CA"
+    assert resolve_country_from_location("CA-ON Toronto") == "CA"
+    assert resolve_country_from_location("CA-Toronto-York St 24/25") == "CA"
+    assert resolve_country_from_location("CAN Quebec St-Hubert") == "CA"
+    assert resolve_country_from_location("Toronto - Bay St") == "CA"
+    assert resolve_country_from_location("Toronto Office") == "CA"
+    assert resolve_country_from_location("San Francisco HQ") == "US"
+    assert resolve_country_from_location("Montreal (St. Laurent)") == "CA"
+    assert resolve_country_from_location("Montréal") == "CA"
+    assert resolve_country_from_location("Burlington Massachusetts") == "US"
+    assert resolve_country_from_location("Toronto Ontario") == "CA"
+
+    # Real US locations must stay US
+    assert resolve_country_from_location("Ontario, CA, United States") == "US"
+    assert resolve_country_from_location("Vancouver, WA") == "US"
+
+    # Multi-country extraction
+    assert set(resolve_countries_from_location("Remote (United States | Canada)")) == {"US", "CA"}
+    assert set(resolve_countries_from_location("Remote, Canada; Remote, United States")) == {
+        "CA",
+        "US",
+    }
+    assert set(resolve_countries_from_location("Remote US & Canada")) == {"US", "CA"}
 
 
 def test_sub_national_region_collisions_removed():

@@ -11,6 +11,7 @@ import re
 
 from scraper.location.data import (
     ALPHA3_TO_ALPHA2,
+    BARE_CITY_NAME_TO_COUNTRY,
     CA_PROVINCE_TOKENS,
     COUNTRY_NAMES,
     ISO_NAME_TO_CODE,
@@ -34,6 +35,8 @@ from scraper.location.regexes import (
     HUB_SUFFIX_RE,
     ISO3_DASH_CITY_RE,
     ISO3_REGION_CITY_RE,
+    LEADING_CA_CITY_DASH_RE,
+    LEADING_COUNTRY_PROV_SPACE_CITY_RE,
     LEADING_FACILITY_ID_DASH_RE,
     LEADING_ISO2_REGION_DASH_RE,
     LEADING_ORG_REGION_PREFIX_RE,
@@ -53,6 +56,7 @@ from scraper.location.regexes import (
     TRAILING_ADDRESS_RE,
     TRAILING_ATTENDANCE_POLICY_RE,
     TRAILING_CA_POSTAL_CODE_RE,
+    TRAILING_CITY_OFFICE_SUFFIX_RE,
     TRAILING_DASH_STATE_PAREN_ZIP_RE,
     TRAILING_FACILITY_NO_DASH_RE,
     TRAILING_MORE_RE,
@@ -62,6 +66,7 @@ from scraper.location.regexes import (
     TRAILING_SPACE_STATE_RE,
     TRAILING_STATE_DASH_SUFFIX_RE,
     TRAILING_STORE_SUFFIX_RE,
+    TRAILING_STREET_NAME_DASH_RE,
     TRAILING_UK_POSTAL_CODE_RE,
     TRAILING_ZIP_RE,
     UNIQLO_PREFIX_RE,
@@ -235,6 +240,34 @@ def clean_location_for_parsing(raw: str) -> str:
     cleaned = TRAILING_STORE_SUFFIX_RE.sub("", cleaned)
     cleaned = TRAILING_FACILITY_NO_DASH_RE.sub("", cleaned)
     cleaned = TRAILING_ADDRESS_RE.sub("", cleaned)
+    cleaned = TRAILING_STREET_NAME_DASH_RE.sub("", cleaned)
+
+    m_office_suffix = TRAILING_CITY_OFFICE_SUFFIX_RE.search(cleaned)
+    if m_office_suffix and not re.search(r"\bhome\s+office\s*$", cleaned, re.IGNORECASE):
+        prefix = cleaned[: m_office_suffix.start()].strip()
+        if prefix and not prefix.endswith(",") and prefix.lower() not in NON_CITY_PHRASES:
+            cleaned = prefix
+
+    m_country_prov_space = LEADING_COUNTRY_PROV_SPACE_CITY_RE.match(cleaned.strip())
+    if m_country_prov_space:
+        c_code, prov, city_seg = (
+            m_country_prov_space.group(1).upper(),
+            m_country_prov_space.group(2).strip(),
+            m_country_prov_space.group(3).strip(),
+        )
+        valid_prov = (
+            (prov.lower() in CA_PROVINCE_TOKENS)
+            if c_code == "CA"
+            else (prov.lower() in US_STATE_TOKENS)
+        )
+        if valid_prov and city_seg.lower() not in NON_CITY_PHRASES:
+            cleaned = f"{city_seg}, {prov}, {c_code}"
+
+    m_ca_city_dash = LEADING_CA_CITY_DASH_RE.match(cleaned.strip())
+    if m_ca_city_dash and not LEADING_ISO2_REGION_DASH_RE.match(cleaned.strip()):
+        city_seg = m_ca_city_dash.group(1).strip()
+        if BARE_CITY_NAME_TO_COUNTRY.get(city_seg.lower()) == "CA":
+            cleaned = f"{city_seg}, CA"
 
     m_city_st_fac = CITY_ST_FACILITY_RE.match(cleaned.strip())
     if (
@@ -394,4 +427,19 @@ def clean_location_for_parsing(raw: str) -> str:
                 state_segment = remote_suffix.group(1).strip()
                 rest = cleaned[remote_suffix.start(2) :]
                 cleaned = f"{state_segment}, {rest}"
+            else:
+                cleaned_lower = cleaned.strip().lower()
+                full_region_names = sorted(
+                    (tok for tok in (US_STATE_TOKENS | CA_PROVINCE_TOKENS) if len(tok) > 2),
+                    key=len,
+                    reverse=True,
+                )
+                for rname in full_region_names:
+                    suffix = f" {rname}"
+                    if cleaned_lower.endswith(suffix):
+                        city_part = cleaned.strip()[: -len(suffix)].strip()
+                        if city_part and city_part.lower() not in NON_CITY_PHRASES:
+                            state_part = cleaned.strip()[-len(rname) :]
+                            cleaned = f"{city_part}, {state_part}"
+                            break
     return cleaned.strip() or raw

@@ -384,8 +384,38 @@ TRAILING_ATTENDANCE_POLICY_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Space-joined "CAN <Province> <City>" ("CAN Quebec Québec", "CAN Alberta Edmonton").
-CAN_SPACE_PROV_CITY_RE = re.compile(r"^CAN\s+([A-Za-z]+)\s+([A-Za-zÀ-ÖØ-öø-ÿ\s]+)$")
+# Trailing bare office/HQ/headquarters/branch suffix after a city name
+# ("Toronto Office", "Mississauga Office", "San Francisco HQ", "Kuala Lumpur Group Head Office").
+TRAILING_CITY_OFFICE_SUFFIX_RE = re.compile(
+    r"\s+(?:(?:corporate|regional|head|group\s+head|main)\s+)?(?:office|hq|headquarters|branch)\s*$",
+    re.IGNORECASE,
+)
+
+# Trailing street-name-only dash suffix without leading digits
+# ("Toronto - Bay St", "Montreal - Peel Street").
+TRAILING_STREET_NAME_DASH_RE = re.compile(
+    r"\s*-\s*[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.'-]*?\s+\b(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|parkway|pkwy|court|ct|place|pl|crescent|cres|square|sq)\b\.?(?:\s+(?:north|south|east|west|n|s|e|w|ne|nw|se|sw)\b\.?)?\s*$",
+    re.IGNORECASE,
+)
+
+# Space-joined "CAN <Province> <City>" ("CAN Quebec Québec", "CAN Alberta Edmonton",
+# "CAN Quebec St-Hubert", "CAN British Columbia Vancouver").
+CAN_SPACE_PROV_CITY_RE = re.compile(
+    r"^CAN\s+(British\s+Columbia|Nova\s+Scotia|New\s+Brunswick|Prince\s+Edward\s+Island|"
+    r"Newfoundland\s+and\s+Labrador|Northwest\s+Territories|[A-Za-z]+)\s+"
+    r"([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.'-]*)$",
+    re.IGNORECASE,
+)
+
+# Leading "CA-ON Toronto" / "US-CA San Diego" (space between prov/state and city, no trailing dash).
+LEADING_COUNTRY_PROV_SPACE_CITY_RE = re.compile(
+    r"^(CA|US)-([A-Z]{2})\s+([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.'-]*)$"
+)
+
+# Leading "CA-<City>-..." where city is mixed-case (e.g. "CA-Toronto-York St 24/25").
+LEADING_CA_CITY_DASH_RE = re.compile(
+    r"^CA-([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s.']*?)-"
+)
 
 # "<City> - <CountryCode>" ("Guangzhou - CN", "Shanghai - CN", "Dublin - IE", "Manchester - GBR").
 CITY_DASH_COUNTRY_CODE_RE = re.compile(r"^([A-Za-zÀ-ÖØ-öø-ÿ\s.'-]+?)\s*-\s*([A-Za-z]{2,3})$")
