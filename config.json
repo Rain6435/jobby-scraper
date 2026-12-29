@@ -8881,6 +8881,781 @@
       "sitemap_url": "https://carrieres.pharmaprix.ca/sitemap.xml",
       "default_country": "CA",
       "logo": "data/logos/pharmaprix.svg"
+    },
+    {
+      "name": "1KOMMA5°",
+      "board": "personio",
+      "company": "1komma5grad",
+      "logo": "data/logos/1komma5.svg"
+    },
+    {
+      "name": "ASOS",
+      "board": "smartrecruiters",
+      "company": "asos",
+      "logo": "data/logos/asos.svg"
+    },
+    {
+      "name": "Adjust",
+      "board": "recruitee",
+      "company": "adjust",
+      "logo": "data/logos/adjust.svg"
+    },
+    {
+      "name": "Adyen",
+      "board": "greenhouse",
+      "token": "adyen",
+      "logo": "data/logos/adyen.svg"
+    },
+    {
+      "name": "Aikido Security",
+      "board": "recruitee",
+      "company": "aikidosecurity",
+      "logo": "data/logos/aikido-security.svg"
+    },
+    {
+      "name": "Algolia",
+      "board": "greenhouse",
+      "token": "algolia",
+      "logo": "data/logos/algolia.svg"
+    },
+    {
+      "name": "Auto1 Group",
+      "board": "greenhouse",
+      "token": "auto1group",
+      "logo": "data/logos/auto1.svg"
+    },
+    {
+      "name": "Back Market",
+      "board": "ashby",
+      "slug": "backmarket",
+      "logo": "data/logos/back-market.svg"
+    },
+    {
+      "name": "Bitpanda",
+      "board": "greenhouse",
+      "token": "bitpanda",
+      "logo": "data/logos/bitpanda.svg"
+    },
+    {
+      "name": "BlaBlaCar",
+      "board": "lever",
+      "company": "blablacar",
+      "logo": "data/logos/blablacar.svg"
+    },
+    {
+      "name": "Black Forest Labs",
+      "board": "ashby",
+      "slug": "black-forest-labs",
+      "logo": "data/logos/black-forest-labs.svg"
+    },
+    {
+      "name": "Bol.com",
+      "board": "greenhouse",
+      "token": "bolcom",
+      "logo": "data/logos/bolcom.svg"
+    },
+    {
+      "name": "Bynder",
+      "board": "ashby",
+      "slug": "bynder",
+      "logo": "data/logos/bynder.svg"
+    },
+    {
+      "name": "Cabify",
+      "board": "greenhouse",
+      "token": "cabify",
+      "logo": "data/logos/cabify.svg"
+    },
+    {
+      "name": "Camunda",
+      "board": "ashby",
+      "slug": "camunda",
+      "logo": "data/logos/camunda.svg"
+    },
+    {
+      "name": "Catawiki",
+      "board": "greenhouse",
+      "token": "catawiki",
+      "logo": "data/logos/catawiki.svg"
+    },
+    {
+      "name": "Celonis",
+      "board": "greenhouse",
+      "token": "celonis",
+      "logo": "data/logos/celonis.svg"
+    },
+    {
+      "name": "Cera Care",
+      "board": "smartrecruiters",
+      "company": "ceracare",
+      "logo": "data/logos/cera-care.svg"
+    },
+    {
+      "name": "Channable",
+      "board": "recruitee",
+      "company": "channable",
+      "logo": "data/logos/channable.svg"
+    },
+    {
+      "name": "Clark",
+      "board": "personio",
+      "company": "clark",
+      "logo": "data/logos/clark.svg"
+    },
+    {
+      "name": "Cognite",
+      "board": "greenhouse",
+      "token": "cognite",
+      "logo": "data/logos/cognite.svg"
+    },
+    {
+      "name": "Collibra",
+      "board": "greenhouse",
+      "token": "collibra",
+      "logo": "data/logos/collibra.svg"
+    },
+    {
+      "name": "Contentful",
+      "board": "greenhouse",
+      "token": "contentful",
+      "logo": "data/logos/contentful.svg"
+    },
+    {
+      "name": "Contentsquare",
+      "board": "lever",
+      "company": "contentsquare",
+      "logo": "data/logos/contentsquare.svg"
+    },
+    {
+      "name": "Coolblue",
+      "board": "smartrecruiters",
+      "company": "coolblue",
+      "logo": "data/logos/coolblue.svg"
+    },
+    {
+      "name": "Corti",
+      "board": "ashby",
+      "slug": "corti",
+      "logo": "data/logos/corti.svg"
+    },
+    {
+      "name": "Dataiku",
+      "board": "greenhouse",
+      "token": "dataiku",
+      "logo": "data/logos/dataiku.svg"
+    },
+    {
+      "name": "Deliveroo",
+      "board": "greenhouse",
+      "token": "deliveroo",
+      "logo": "data/logos/deliveroo.svg"
+    },
+    {
+      "name": "Delivery Hero",
+      "board": "smartrecruiters",
+      "company": "deliveryhero",
+      "logo": "data/logos/delivery-hero.svg"
+    },
+    {
+      "name": "DocPlanner",
+      "board": "ashby",
+      "slug": "docplanner",
+      "logo": "data/logos/docplanner.svg"
+    },
+    {
+      "name": "Doctolib",
+      "board": "ashby",
+      "slug": "doctolib",
+      "logo": "data/logos/doctolib.svg"
+    },
+    {
+      "name": "Dust",
+      "board": "ashby",
+      "slug": "dust",
+      "logo": "data/logos/dust.svg"
+    },
+    {
+      "name": "Elsevier",
+      "board": "greenhouse",
+      "token": "elsevier",
+      "logo": "data/logos/elsevier.svg"
+    },
+    {
+      "name": "Epidemic Sound",
+      "board": "ashby",
+      "slug": "epidemic-sound",
+      "logo": "data/logos/epidemic-sound.svg"
+    },
+    {
+      "name": "Farfetch",
+      "board": "lever",
+      "company": "farfetch",
+      "logo": "data/logos/farfetch.svg"
+    },
+    {
+      "name": "Feedzai",
+      "board": "greenhouse",
+      "token": "feedzai",
+      "logo": "data/logos/feedzai.svg"
+    },
+    {
+      "name": "Fever",
+      "board": "greenhouse",
+      "token": "feverup",
+      "logo": "data/logos/fever.svg"
+    },
+    {
+      "name": "FintechOS",
+      "board": "bamboohr",
+      "company": "fintechos",
+      "logo": "data/logos/fintechos.svg"
+    },
+    {
+      "name": "Flix",
+      "board": "greenhouse",
+      "token": "flix",
+      "logo": "data/logos/flix.svg"
+    },
+    {
+      "name": "Frontify",
+      "board": "ashby",
+      "slug": "frontify",
+      "logo": "data/logos/frontify.svg"
+    },
+    {
+      "name": "Gelato",
+      "board": "ashby",
+      "slug": "gelato",
+      "logo": "data/logos/gelato.svg"
+    },
+    {
+      "name": "GetYourGuide",
+      "board": "ashby",
+      "slug": "getyourguide",
+      "logo": "data/logos/getyourguide.svg"
+    },
+    {
+      "name": "GoCardless",
+      "board": "greenhouse",
+      "token": "gocardless",
+      "logo": "data/logos/gocardless.svg"
+    },
+    {
+      "name": "GoStudent",
+      "board": "greenhouse",
+      "token": "gostudent",
+      "logo": "data/logos/gostudent.svg"
+    },
+    {
+      "name": "H&M Group",
+      "board": "smartrecruiters",
+      "company": "hmgroup",
+      "logo": "data/logos/hm.svg"
+    },
+    {
+      "name": "HelloFresh",
+      "board": "greenhouse",
+      "token": "hellofresh",
+      "logo": "data/logos/hellofresh.svg"
+    },
+    {
+      "name": "Helsing",
+      "board": "greenhouse",
+      "token": "helsing",
+      "logo": "data/logos/helsing.svg"
+    },
+    {
+      "name": "Hostaway",
+      "board": "recruitee",
+      "company": "hostaway",
+      "logo": "data/logos/hostaway.svg"
+    },
+    {
+      "name": "Isar Aerospace",
+      "board": "greenhouse",
+      "token": "isaraerospace",
+      "logo": "data/logos/isar-aerospace.svg"
+    },
+    {
+      "name": "JetBrains",
+      "board": "greenhouse",
+      "token": "jetbrains",
+      "logo": "data/logos/jetbrains.svg"
+    },
+    {
+      "name": "Jobandtalent",
+      "board": "lever",
+      "company": "jobandtalent",
+      "logo": "data/logos/jobandtalent.svg"
+    },
+    {
+      "name": "Langdock",
+      "board": "ashby",
+      "slug": "langdock",
+      "logo": "data/logos/langdock.svg"
+    },
+    {
+      "name": "Ledger",
+      "board": "ashby",
+      "slug": "ledger",
+      "logo": "data/logos/ledger.svg"
+    },
+    {
+      "name": "Marshmallow",
+      "board": "ashby",
+      "slug": "marshmallow",
+      "logo": "data/logos/marshmallow.svg"
+    },
+    {
+      "name": "Mews",
+      "board": "greenhouse",
+      "token": "mewssystems",
+      "logo": "data/logos/mews.svg"
+    },
+    {
+      "name": "Mirakl",
+      "board": "greenhouse",
+      "token": "mirakl",
+      "logo": "data/logos/mirakl.svg"
+    },
+    {
+      "name": "Mollie",
+      "board": "ashby",
+      "slug": "mollie",
+      "logo": "data/logos/mollie.svg"
+    },
+    {
+      "name": "Multiverse",
+      "board": "ashby",
+      "slug": "multiverse",
+      "logo": "data/logos/multiverse.svg"
+    },
+    {
+      "name": "Médecins Sans Frontières",
+      "board": "recruitee",
+      "company": "msf",
+      "logo": "data/logos/médecins-sans-frontières.svg"
+    },
+    {
+      "name": "N26",
+      "board": "greenhouse",
+      "token": "n26",
+      "logo": "data/logos/n26.svg"
+    },
+    {
+      "name": "Nexthink",
+      "board": "smartrecruiters",
+      "company": "nexthink",
+      "logo": "data/logos/nexthink.svg"
+    },
+    {
+      "name": "OVO Energy",
+      "board": "greenhouse",
+      "token": "ovoenergy",
+      "logo": "data/logos/ovo-energy.svg"
+    },
+    {
+      "name": "OakNorth",
+      "board": "ashby",
+      "slug": "oaknorth",
+      "logo": "data/logos/oaknorth.svg"
+    },
+    {
+      "name": "Omio",
+      "board": "smartrecruiters",
+      "company": "omio",
+      "logo": "data/logos/omio.svg"
+    },
+    {
+      "name": "Otovo",
+      "board": "recruitee",
+      "company": "otovo",
+      "logo": "data/logos/otovo.svg"
+    },
+    {
+      "name": "Oura",
+      "board": "greenhouse",
+      "token": "oura",
+      "logo": "data/logos/oura.svg"
+    },
+    {
+      "name": "Paddle",
+      "board": "ashby",
+      "slug": "paddle",
+      "logo": "data/logos/paddle.svg"
+    },
+    {
+      "name": "Parloa",
+      "board": "ashby",
+      "slug": "parloa",
+      "logo": "data/logos/parloa.svg"
+    },
+    {
+      "name": "Personio",
+      "board": "personio",
+      "company": "personio",
+      "logo": "data/logos/personio.svg"
+    },
+    {
+      "name": "Photoroom",
+      "board": "ashby",
+      "slug": "photoroom",
+      "logo": "data/logos/photoroom.svg"
+    },
+    {
+      "name": "Picnic",
+      "board": "smartrecruiters",
+      "company": "picnic",
+      "logo": "data/logos/picnic.svg"
+    },
+    {
+      "name": "Pigment",
+      "board": "lever",
+      "company": "pigment",
+      "logo": "data/logos/pigment.svg"
+    },
+    {
+      "name": "PlanRadar",
+      "board": "greenhouse",
+      "token": "planradar",
+      "logo": "data/logos/planradar.svg"
+    },
+    {
+      "name": "Pleo",
+      "board": "ashby",
+      "slug": "pleo",
+      "logo": "data/logos/pleo.svg"
+    },
+    {
+      "name": "Proton",
+      "board": "greenhouse",
+      "token": "proton",
+      "logo": "data/logos/proton.svg"
+    },
+    {
+      "name": "Qonto",
+      "board": "ashby",
+      "slug": "qonto",
+      "logo": "data/logos/qonto.svg"
+    },
+    {
+      "name": "Raisin",
+      "board": "greenhouse",
+      "token": "raisin",
+      "logo": "data/logos/raisin.svg"
+    },
+    {
+      "name": "Refurbed",
+      "board": "greenhouse",
+      "token": "refurbed",
+      "logo": "data/logos/refurbed.svg"
+    },
+    {
+      "name": "Relex Solutions",
+      "board": "greenhouse",
+      "token": "relex",
+      "logo": "data/logos/relex-solutions.svg"
+    },
+    {
+      "name": "Rohlik",
+      "board": "ashby",
+      "slug": "rohlik",
+      "logo": "data/logos/rohlik.svg"
+    },
+    {
+      "name": "Satispay",
+      "board": "ashby",
+      "slug": "satispay",
+      "logo": "data/logos/satispay.svg"
+    },
+    {
+      "name": "Scandit",
+      "board": "greenhouse",
+      "token": "scandit",
+      "logo": "data/logos/scandit.svg"
+    },
+    {
+      "name": "Smartly.io",
+      "board": "greenhouse",
+      "token": "smartlyio",
+      "logo": "data/logos/smartlyio.svg"
+    },
+    {
+      "name": "Snyk",
+      "board": "ashby",
+      "slug": "snyk",
+      "logo": "data/logos/snyk.svg"
+    },
+    {
+      "name": "Solaris",
+      "board": "greenhouse",
+      "token": "solarisbank",
+      "logo": "data/logos/solaris.svg"
+    },
+    {
+      "name": "SonarSource",
+      "board": "lever",
+      "company": "sonarsource",
+      "logo": "data/logos/sonarsource.svg"
+    },
+    {
+      "name": "Springer Nature",
+      "board": "smartrecruiters",
+      "company": "springernature",
+      "logo": "data/logos/springer-nature.svg"
+    },
+    {
+      "name": "Staffbase",
+      "board": "greenhouse",
+      "token": "staffbase",
+      "logo": "data/logos/staffbase.svg"
+    },
+    {
+      "name": "Starship Technologies",
+      "board": "personio",
+      "company": "starship",
+      "logo": "data/logos/starship-technologies.svg"
+    },
+    {
+      "name": "SumUp",
+      "board": "greenhouse",
+      "token": "sumup",
+      "logo": "data/logos/sumup.svg"
+    },
+    {
+      "name": "Supercell",
+      "board": "ashby",
+      "slug": "supercell",
+      "logo": "data/logos/supercell.svg"
+    },
+    {
+      "name": "Swile",
+      "board": "lever",
+      "company": "swile",
+      "logo": "data/logos/swile.svg"
+    },
+    {
+      "name": "Sword Health",
+      "board": "greenhouse",
+      "token": "swordhealth",
+      "logo": "data/logos/sword-health.svg"
+    },
+    {
+      "name": "Tide",
+      "board": "greenhouse",
+      "token": "tide",
+      "logo": "data/logos/tide.svg"
+    },
+    {
+      "name": "Tines",
+      "board": "greenhouse",
+      "token": "tines",
+      "logo": "data/logos/tines.svg"
+    },
+    {
+      "name": "Too Good To Go",
+      "board": "ashby",
+      "slug": "toogoodtogo",
+      "logo": "data/logos/too-good-to-go.svg"
+    },
+    {
+      "name": "Trustpilot",
+      "board": "greenhouse",
+      "token": "trustpilot",
+      "logo": "data/logos/trustpilot.svg"
+    },
+    {
+      "name": "Typeform",
+      "board": "greenhouse",
+      "token": "typeform",
+      "logo": "data/logos/typeform.svg"
+    },
+    {
+      "name": "UiPath",
+      "board": "ashby",
+      "slug": "uipath",
+      "logo": "data/logos/uipath.svg"
+    },
+    {
+      "name": "Vattenfall",
+      "board": "smartrecruiters",
+      "company": "vattenfall",
+      "logo": "data/logos/vattenfall.svg"
+    },
+    {
+      "name": "Veriff",
+      "board": "greenhouse",
+      "token": "veriff",
+      "logo": "data/logos/veriff.svg"
+    },
+    {
+      "name": "Vestiaire Collective",
+      "board": "lever",
+      "company": "vestiairecollective",
+      "logo": "data/logos/vestiaire-collective.svg"
+    },
+    {
+      "name": "Voodoo",
+      "board": "ashby",
+      "slug": "voodoo",
+      "logo": "data/logos/voodoo.svg"
+    },
+    {
+      "name": "Wallapop",
+      "board": "greenhouse",
+      "token": "wallapop",
+      "logo": "data/logos/wallapop.svg"
+    },
+    {
+      "name": "Wayflyer",
+      "board": "ashby",
+      "slug": "wayflyer",
+      "logo": "data/logos/wayflyer.svg"
+    },
+    {
+      "name": "Wise",
+      "board": "smartrecruiters",
+      "company": "wise",
+      "logo": "data/logos/wise.svg"
+    },
+    {
+      "name": "Workhuman",
+      "board": "ashby",
+      "slug": "workhuman",
+      "logo": "data/logos/workhuman.svg"
+    },
+    {
+      "name": "Zopa",
+      "board": "lever",
+      "company": "zopa",
+      "logo": "data/logos/zopa.svg"
+    },
+    {
+      "name": "Veolia",
+      "board": "smartrecruiters",
+      "company": "veolia",
+      "logo": "data/logos/veolia.svg"
+    },
+    {
+      "name": "AFRY",
+      "board": "smartrecruiters",
+      "company": "afry",
+      "logo": "data/logos/afry.svg"
+    },
+    {
+      "name": "ASM International",
+      "board": "greenhouse",
+      "token": "asm",
+      "logo": "data/logos/asm-international.svg"
+    },
+    {
+      "name": "Primark",
+      "board": "smartrecruiters",
+      "company": "primark",
+      "logo": "data/logos/primark.svg"
+    },
+    {
+      "name": "Continental",
+      "board": "smartrecruiters",
+      "company": "continental",
+      "logo": "data/logos/continental.svg"
+    },
+    {
+      "name": "Artelia",
+      "board": "smartrecruiters",
+      "company": "artelia",
+      "logo": "data/logos/artelia.svg"
+    },
+    {
+      "name": "Accor",
+      "board": "smartrecruiters",
+      "company": "accor",
+      "logo": "data/logos/accor.svg"
+    },
+    {
+      "name": "WPP",
+      "board": "greenhouse",
+      "token": "wpp",
+      "logo": "data/logos/wpp.svg"
+    },
+    {
+      "name": "NCC",
+      "board": "smartrecruiters",
+      "company": "ncc",
+      "logo": "data/logos/ncc.svg"
+    },
+    {
+      "name": "Shell",
+      "board": "workday",
+      "url": "https://shell.wd3.myworkdayjobs.com/wday/cxs/shell/ShellCareers/jobs",
+      "careers_base": "https://shell.wd3.myworkdayjobs.com/en-US/ShellCareers",
+      "logo": "data/logos/shell.svg"
+    },
+    {
+      "name": "AB InBev",
+      "board": "greenhouse",
+      "token": "abinbev",
+      "logo": "data/logos/ab-inbev.svg"
+    },
+    {
+      "name": "Tractebel",
+      "board": "personio",
+      "company": "tractebel",
+      "logo": "data/logos/tractebel.svg"
+    },
+    {
+      "name": "KPN",
+      "board": "smartrecruiters",
+      "company": "kpn",
+      "logo": "data/logos/kpn.svg"
+    },
+    {
+      "name": "Legal & General",
+      "board": "smartrecruiters",
+      "company": "legalandgeneral",
+      "logo": "data/logos/legal-general.svg"
+    },
+    {
+      "name": "Dräger",
+      "board": "recruitee",
+      "company": "draeger",
+      "logo": "data/logos/dräger.svg"
+    },
+    {
+      "name": "Lonza",
+      "board": "smartrecruiters",
+      "company": "lonza",
+      "logo": "data/logos/lonza.svg"
+    },
+    {
+      "name": "Munich Re",
+      "board": "bamboohr",
+      "company": "munichre",
+      "logo": "data/logos/munich-re.svg"
+    },
+    {
+      "name": "Swisscom",
+      "board": "recruitee",
+      "company": "swisscom",
+      "logo": "data/logos/swisscom.svg"
+    },
+    {
+      "name": "LVMH",
+      "board": "smartrecruiters",
+      "company": "lvmh",
+      "logo": "data/logos/lvmh.svg"
+    },
+    {
+      "name": "Unilever",
+      "board": "bamboohr",
+      "company": "unilever",
+      "logo": "data/logos/unilever.svg"
+    },
+    {
+      "name": "RTL Group",
+      "board": "recruitee",
+      "company": "rtl",
+      "logo": "data/logos/rtl.svg"
     }
   ],
   "criteria": {
