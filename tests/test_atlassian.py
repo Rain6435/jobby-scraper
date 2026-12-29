@@ -200,6 +200,17 @@ def test_extracts_entries_from_a_js_assignment():
     assert [e.get("id") for e in entries] == [27075, 25583, 26001]
 
 
+def test_extracts_contentful_wrapped_entries():
+    posts = [{"sys": {"id": f"sys-{i}"}, "fields": p} for i, p in enumerate(_sample_postings())]
+    page = (
+        '<script>window.__DATA__ = {"type":"careersGallery","parameters":'
+        f'{{"data":{{"type":"json","value":{json.dumps(posts)}}}}}}};</script>'
+    )
+    entries = extract_job_entries(page)
+    assert entries is not None
+    assert [e.get("id") for e in entries] == [27075, 25583, 26001]
+
+
 def test_extracts_entries_from_html_escaped_attribute():
     posts = _sample_postings()
     escaped = html.escape(json.dumps({"jobs": posts}), quote=True)

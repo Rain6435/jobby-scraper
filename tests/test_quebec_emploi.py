@@ -8,58 +8,76 @@ import responses
 
 from scraper.boards import SCRAPERS
 from scraper.boards.quebec_emploi import (
-    DETAIL_URL,
-    SEARCH_URL,
+    SITEMAP_URL,
     QuebecEmploiScraper,
-    _resolve_admin_regions,
+    extract_job_posting_ld,
+    parse_sitemap_jobs,
 )
 from scraper.config_types import QuebecEmploiConfig
+from scraper.models import Job
 
 COMPANY: QuebecEmploiConfig = {"name": "Québec emploi", "board": "quebec_emploi"}
 
-SAMPLE_SEARCH_RESPONSE = {
-    "meta": {"total_hits": 2},
-    "items": [
-        {
-            "nom_ville": "Montréal",
-            "titre": "Développeur Full Stack",
-            "latitude": 45.5017,
-            "expiration_date": "2026-10-15",
-            "employeur": "Tech Solutions Inc.",
-            "ide_affch": 548320,
-            "longitude": -73.5673,
-        },
-        {
-            "nom_ville": "Québec",
-            "titre": "Analyste en informatique",
-            "latitude": 46.8139,
-            "expiration_date": "2026-10-20",
-            "employeur": "Gouvernement du Québec",
-            "ide_affch": 548321,
-            "longitude": -71.2080,
-        },
-    ],
-}
+URL_1 = (
+    "https://www.quebecemploi.gouv.qc.ca/"
+    "0001ba02-50e8-414b-9e5b-19db1d3c31e9-developpeur-full-stack-montreal/visualisation-de-l-offre"
+)
+URL_2 = (
+    "https://www.quebecemploi.gouv.qc.ca/"
+    "1111ba02-50e8-414b-9e5b-19db1d3c31e9-analyste-informatique-quebec/visualisation-de-l-offre"
+)
 
-SAMPLE_DETAIL_RESPONSE = {
-    "title": "Développeur Full Stack",
-    "googleForJob": {
-        "key": (
-            '<script type="application/ld+json">{\n'
-            '"@context":"https://schema.org/",\n'
-            '"@type":"JobPosting",\n'
-            '"title":"Développeur Full Stack",\n'
-            '"description":"<p>Nous recherchons un développeur Full Stack expérimenté.</p>",\n'
-            '"datePosted":"2026-09-10",\n'
-            '"validThrough":"2026-10-15",\n'
-            '"hiringOrganization":{"name":"Tech Solutions Inc."}\n'
-            "}</script>"
-        )
-    },
-    "body": [
-        {"id": 46, "label": "Description du poste", "content": "<p>Description détaillée</p>"}
-    ],
-}
+SAMPLE_SITEMAP = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.quebecemploi.gouv.qc.ca/</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>{URL_1}</loc>
+    <lastmod>2026-12-20T10:00:00+00:00</lastmod>
+  </url>
+  <url>
+    <loc>{URL_2}</loc>
+    <lastmod>2026-12-23T12:00:00+00:00</lastmod>
+  </url>
+</urlset>
+"""
+
+
+def _posting_html(
+    job_id: str,
+    title: str,
+    org: str,
+    city: str,
+    description: str,
+    date_posted: str,
+    url: str,
+) -> str:
+    payload = {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": title,
+        "description": description,
+        "datePosted": date_posted,
+        "identifier": {"@type": "PropertyValue", "name": "Québec emploi", "value": job_id},
+        "hiringOrganization": {"@type": "Organization", "name": org},
+        "jobLocation": {
+            "@type": "Place",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": city,
+                "addressRegion": "QC",
+                "addressCountry": "CA",
+            },
+        },
+        "url": url,
+    }
+    return (
+        "<html><head>"
+        f'<script type="application/ld+json">{json.dumps(payload)}</script>'
+        "</head><body></body></html>"
+    )
 
 
 def test_registry_resolution() -> None:
@@ -68,230 +86,146 @@ def test_registry_resolution() -> None:
 
 
 def test_init_accepts_settings_and_previous() -> None:
-    """Regression test: scrape_one (scraper/main.py) always calls
-    scraper_cls(company_cfg, settings, previous=scraper_previous) — a
-    subclass __init__ that only accepts `company` raises TypeError here,
-    caught by scrape_one's broad except and silently logged as an ordinary
-    scrape failure (zero jobs, every run). Confirms this scraper's __init__
-    matches BaseScraper's real signature."""
     scraper = QuebecEmploiScraper(COMPANY, {}, previous={})
     assert scraper.settings == {}
     assert scraper.previous == {}
 
 
-def test_resolve_admin_regions() -> None:
-    assert _resolve_admin_regions("06", None, None) == ["06"]
-    assert _resolve_admin_regions("Montréal", None, None) == ["06"]
-    assert _resolve_admin_regions("montreal", None, None) == ["06"]
-    assert _resolve_admin_regions(None, ["Capitale-Nationale", "13"], None) == ["03", "13"]
-    assert _resolve_admin_regions(None, None, "Gatineau") == ["07"]
-    assert _resolve_admin_regions("Unknown City", None, None) == []
+def test_parse_sitemap_jobs_filters_and_sorts_newest_first() -> None:
+    entries = parse_sitemap_jobs(SAMPLE_SITEMAP.encode("utf-8"))
+    assert entries == [
+        (URL_2, "2026-12-23T12:00:00+00:00"),
+        (URL_1, "2026-12-20T10:00:00+00:00"),
+    ]
+
+
+def test_parse_sitemap_jobs_raises_on_invalid_xml() -> None:
+    with pytest.raises(ValueError, match="failed to parse Quebec emploi sitemap XML"):
+        parse_sitemap_jobs(b"<not valid xml")
+
+
+def test_extract_job_posting_ld_handles_list() -> None:
+    html = (
+        '<script type="application/ld+json">'
+        '[{"@type": "BreadcrumbList"}, {"@type": "JobPosting", "title": "Ingénieur"}]'
+        "</script>"
+    )
+    ld = extract_job_posting_ld(html)
+    assert ld is not None
+    assert ld["title"] == "Ingénieur"
 
 
 @responses.activate
-def test_fetch_jobs_default() -> None:
+def test_fetch_jobs_from_sitemap_and_json_ld() -> None:
+    responses.add(responses.GET, SITEMAP_URL, body=SAMPLE_SITEMAP, status=200)
     responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json=SAMPLE_SEARCH_RESPONSE,
+        responses.GET,
+        URL_1,
+        body=_posting_html(
+            "548320",
+            "Développeur Full Stack",
+            "Tech Solutions Inc.",
+            "Montréal",
+            "<p>Nous recherchons un développeur Full Stack.</p>",
+            "2026-12-20T00:00:00.000Z",
+            URL_1,
+        ),
         status=200,
     )
-    # Page 2 returns empty to end pagination
     responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json={"meta": {"total_hits": 2}, "items": []},
+        responses.GET,
+        URL_2,
+        body=_posting_html(
+            "548321",
+            "Analyste en informatique",
+            "Gouvernement du Québec",
+            "Québec",
+            "<p>Poste d'analyste en informatique.</p>",
+            "2026-12-23T00:00:00.000Z",
+            URL_2,
+        ),
         status=200,
     )
 
-    scraper = QuebecEmploiScraper(COMPANY)
-    jobs = scraper.fetch_jobs()
-
+    jobs = QuebecEmploiScraper(COMPANY).fetch_jobs()
     assert len(jobs) == 2
-    j1 = jobs[0]
-    assert j1.id == "quebec-emploi:548320"
+
+    by_id = {j.id: j for j in jobs}
+    j1 = by_id["quebec-emploi:548320"]
     assert j1.company == "Tech Solutions Inc."
     assert j1.title == "Développeur Full Stack"
     assert j1.location == "Montréal, QC"
     assert j1.locations == ["Montréal, QC"]
-    assert j1.url == "https://www.quebecemploi.gouv.qc.ca/plateforme-emploi/poste/548320"
-    assert j1.posted_on == "Expires: 2026-10-15"
+    assert j1.url == URL_1
+    assert j1.posted_date == "2026-12-20"
     assert j1.source == "quebec_emploi"
-    assert "Tech Solutions Inc." in j1.description
+    assert "développeur Full Stack" in j1.description
 
-    j2 = jobs[1]
-    assert j2.id == "quebec-emploi:548321"
+    j2 = by_id["quebec-emploi:548321"]
     assert j2.company == "Gouvernement du Québec"
     assert j2.location == "Québec, QC"
 
 
 @responses.activate
-def test_fetch_jobs_pagination() -> None:
-    page1 = {
-        "meta": {"total_hits": 3},
-        "items": [
-            {
-                "nom_ville": "Laval",
-                "titre": "Role 1",
-                "employeur": "Company A",
-                "ide_affch": 101,
-                "expiration_date": "2026-11-01",
-            }
-        ],
-    }
-    page2 = {
-        "meta": {"total_hits": 3},
-        "items": [
-            {
-                "nom_ville": "Sherbrooke",
-                "titre": "Role 2",
-                "employeur": "Company B",
-                "ide_affch": 102,
-                "expiration_date": "2026-11-02",
-            }
-        ],
-    }
-    page3: dict[str, object] = {"meta": {"total_hits": 3}, "items": []}
-
-    responses.add(responses.POST, SEARCH_URL, json=page1, status=200)
-    responses.add(responses.POST, SEARCH_URL, json=page2, status=200)
-    responses.add(responses.POST, SEARCH_URL, json=page3, status=200)
-
-    scraper = QuebecEmploiScraper(
-        {"name": "Québec emploi", "board": "quebec_emploi", "max_pages": 5}
+def test_fetch_jobs_reuses_previous_by_url_and_respects_max_jobs() -> None:
+    cached_job = Job(
+        id="quebec-emploi:548321",
+        company="Gouvernement du Québec",
+        title="Analyste en informatique",
+        location="Québec, QC",
+        locations=["Québec, QC"],
+        url=URL_2,
+        posted_on="2d ago",
+        posted_days=2,
+        posted_date="2026-12-23",
+        source="quebec_emploi",
+        description="Cached description.",
     )
-    jobs = scraper.fetch_jobs()
-
-    assert len(jobs) == 2
-    assert jobs[0].id == "quebec-emploi:101"
-    assert jobs[1].id == "quebec-emploi:102"
-    assert len(responses.calls) == 3
-
-
-@responses.activate
-def test_fetch_jobs_with_query_and_region() -> None:
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json=SAMPLE_SEARCH_RESPONSE,
-        status=200,
-    )
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json={"meta": {"total_hits": 2}, "items": []},
-        status=200,
-    )
-
-    cfg: QuebecEmploiConfig = {
-        "name": "Québec emploi Montréal",
-        "board": "quebec_emploi",
-        "query": "développeur",
-        "region": "Montréal",
-    }
-    scraper = QuebecEmploiScraper(cfg)
-    jobs = scraper.fetch_jobs()
-    assert len(jobs) == 2
-
-    req_body = responses.calls[0].request.body
-    assert isinstance(req_body, (str, bytes))
-    body = json.loads(req_body)
-    assert isinstance(body, dict)
-    assert body["filter"]["inputSearch"] == "développeur"
-    assert body["filter"]["adminRegion"] == ["06"]
-
-
-@responses.activate
-def test_fetch_jobs_client_side_filters() -> None:
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json=SAMPLE_SEARCH_RESPONSE,
-        status=200,
-    )
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json={"meta": {"total_hits": 2}, "items": []},
-        status=200,
-    )
-
-    # Filter only Full Stack in title and Montréal in location
-    cfg: QuebecEmploiConfig = {
-        "name": "Québec emploi",
-        "board": "quebec_emploi",
-        "title": "Full Stack",
-        "location": "Montréal",
-    }
-    scraper = QuebecEmploiScraper(cfg)
-    jobs = scraper.fetch_jobs()
-
-    assert len(jobs) == 1
-    assert jobs[0].title == "Développeur Full Stack"
-
-
-@responses.activate
-def test_fetch_jobs_with_details() -> None:
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json=SAMPLE_SEARCH_RESPONSE,
-        status=200,
-    )
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        json={"meta": {"total_hits": 2}, "items": []},
-        status=200,
-    )
-
-    detail_548320 = DETAIL_URL.format(job_id="548320", lang="fr")
-    detail_548321 = DETAIL_URL.format(job_id="548321", lang="fr")
-
-    responses.add(responses.GET, detail_548320, json=SAMPLE_DETAIL_RESPONSE, status=200)
+    responses.add(responses.GET, SITEMAP_URL, body=SAMPLE_SITEMAP, status=200)
     responses.add(
         responses.GET,
-        detail_548321,
-        json={
-            "title": "Analyste en informatique",
-            "body": [
-                {
-                    "id": 46,
-                    "label": "Description du poste",
-                    "content": "<p>Description Analyste</p>",
-                }
-            ],
-        },
+        URL_1,
+        body=_posting_html(
+            "548320",
+            "Développeur Full Stack",
+            "Tech Solutions Inc.",
+            "Montréal",
+            "<p>Fresh description.</p>",
+            "2026-12-20T00:00:00.000Z",
+            URL_1,
+        ),
         status=200,
     )
 
-    cfg: QuebecEmploiConfig = {
-        "name": "Québec emploi",
-        "board": "quebec_emploi",
-        "fetch_details": True,
-    }
-    scraper = QuebecEmploiScraper(cfg)
-    jobs = scraper.fetch_jobs()
+    cfg: QuebecEmploiConfig = {"name": "Québec emploi", "board": "quebec_emploi", "max_jobs": 1}
+    jobs = QuebecEmploiScraper(cfg, previous={cached_job.id: cached_job}).fetch_jobs()
 
     assert len(jobs) == 2
-    assert "Nous recherchons un développeur Full Stack expérimenté." in jobs[0].description
-    assert jobs[0].posted_on == "2026-09-10"
-    assert "Description Analyste" in jobs[1].description
+    by_id = {j.id: j for j in jobs}
+    assert by_id["quebec-emploi:548321"].description == "Cached description."
+    assert by_id["quebec-emploi:548320"].description == "Fresh description."
+    assert len(responses.calls) == 2
 
 
 @responses.activate
-def test_fetch_jobs_handles_errors() -> None:
-    responses.add(responses.POST, SEARCH_URL, status=500)
-
-    scraper = QuebecEmploiScraper(COMPANY)
-    with pytest.raises((RuntimeError, ValueError)):
-        scraper.fetch_jobs()
+def test_fetch_jobs_sitemap_failure_raises() -> None:
+    responses.add(responses.GET, SITEMAP_URL, status=500)
+    with pytest.raises(RuntimeError, match="Quebec emploi sitemap request failed"):
+        QuebecEmploiScraper(COMPANY).fetch_jobs()
 
 
 @responses.activate
-def test_fetch_jobs_later_page_error_raises() -> None:
-    responses.add(responses.POST, SEARCH_URL, json=SAMPLE_SEARCH_RESPONSE)
-    responses.add(responses.POST, SEARCH_URL, body=requests.ConnectionError("reset"))
+def test_fetch_jobs_all_postings_unparseable_raises() -> None:
+    responses.add(responses.GET, SITEMAP_URL, body=SAMPLE_SITEMAP, status=200)
+    responses.add(responses.GET, URL_1, body="<html>no ld+json</html>", status=200)
+    responses.add(responses.GET, URL_2, body="<html>no ld+json</html>", status=200)
 
-    with pytest.raises(RuntimeError, match="page 2"):
+    with pytest.raises(RuntimeError, match="failed to parse any of 2 fetched postings"):
+        QuebecEmploiScraper(COMPANY).fetch_jobs()
+
+
+@responses.activate
+def test_fetch_jobs_network_error_on_sitemap_raises() -> None:
+    responses.add(responses.GET, SITEMAP_URL, body=requests.ConnectionError("down"))
+    with pytest.raises(RuntimeError, match="Quebec emploi sitemap request failed"):
         QuebecEmploiScraper(COMPANY).fetch_jobs()

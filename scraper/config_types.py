@@ -252,6 +252,7 @@ class QuebecEmploiConfig(CompanyConfig):
     regions: NotRequired[list[str]]
     language: NotRequired[str]
     max_pages: NotRequired[int]
+    max_jobs: NotRequired[int]
     fetch_details: NotRequired[bool]
 
 

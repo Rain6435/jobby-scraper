@@ -100,20 +100,25 @@ def parse_atlassian_date(date_str: str | None) -> datetime | None:
         return None
 
 
-def _has_id_and_title(value: object) -> bool:
+def _unwrap_entry(value: object) -> dict[str, object] | None:
+    """Return the job dict itself, unwrapping Contentful's ``{"sys": ..., "fields": ...}``."""
     if not isinstance(value, dict):
-        return False
+        return None
     entry = cast(dict[str, object], value)
-    return "id" in entry and "title" in entry
+    fields = entry.get("fields")
+    if isinstance(fields, dict) and "id" not in entry and "title" not in entry:
+        return cast(dict[str, object], fields)
+    return entry
 
 
 def _is_job_list(items: list[object]) -> bool:
     """Every item has an id and a title, and at least one an applyUrl (some
     postings carry only portalJobPost), which tells jobs from e.g. a nav menu."""
-    return (
-        bool(items)
-        and all(_has_id_and_title(x) for x in items)
-        and any("applyUrl" in cast(dict[str, object], x) for x in items)
+    if not items:
+        return False
+    unwrapped = [_unwrap_entry(x) for x in items]
+    return all(e is not None and "id" in e and "title" in e for e in unwrapped) and any(
+        e is not None and "applyUrl" in e for e in unwrapped
     )
 
 
@@ -126,7 +131,7 @@ def _job_lists(value: object) -> list[list[object]]:
         if isinstance(item, list):
             items = cast(list[object], item)
             if _is_job_list(items):
-                found.append(items)
+                found.append([e for x in items if (e := _unwrap_entry(x)) is not None])
                 continue
             stack.extend(items)
         elif isinstance(item, dict):

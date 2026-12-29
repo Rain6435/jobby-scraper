@@ -633,8 +633,8 @@
     },
     {
       "name": "Thinkific",
-      "board": "greenhouse",
-      "token": "thinkific",
+      "board": "ashby",
+      "slug": "thinkific",
       "logo": "data/logos/thinkific.svg"
     },
     {
@@ -1138,7 +1138,7 @@
     },
     {
       "name": "Vosyn",
-      "board": "breezy",
+      "board": "pinpoint",
       "company": "vosyn",
       "logo": "data/logos/vosyn.svg"
     },
@@ -6079,7 +6079,7 @@
     {
       "name": "Canadian Medical Protective Association (CMPA)",
       "board": "jobvite",
-      "company_id": "cmpa",
+      "company_id": "qXCaVfwo",
       "blurb": "National medical-legal association providing advice, support, and liability protection to Canadian physicians, headquartered in Ottawa.",
       "logo": "data/logos/canadian-medical-protective-association-cmpa.svg"
     },
