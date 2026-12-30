@@ -67,7 +67,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -76,10 +76,15 @@ from scraper.boards import SCRAPERS
 from scraper.boards.base import BaseScraper, RefusedError, RetryLaterError, session_scope
 from scraper.config_types import CompanyConfig, ConfigFile
 from scraper.db import (
+    RetiredJob,
     checkpoint_wal,
+    forget_retired,
     load_job_counts_by_company,
     load_previous,
+    load_retired,
+    record_company_outcomes,
     retire_jobs,
+    unreadable_companies,
     update_role_summary,
     write_jobs,
 )
@@ -88,6 +93,12 @@ from scraper.storage import diff
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config.json"
+
+# One failed run says nothing about a company's postings, so they stay listed.
+# After this long without one successful read, nobody can tell which are still
+# open, so they are retired until the company can be read again.
+CLOSE_UNREADABLE_AFTER = timedelta(days=3)
+CLOSE_UNREADABLE_MIN_FAILURES = 5
 DEFAULT_CONCURRENCY = 16
 
 # How long a single company's scrape may run before it's considered a
@@ -117,6 +128,14 @@ _LEVELS = {
     "WARNING": logging.WARNING,
     "ERROR": logging.ERROR,
 }
+
+
+@dataclass
+class Outcomes:
+    """Which companies this run could and could not read, across all batches."""
+
+    readable: set[str] = field(default_factory=set[str])
+    failed: set[str] = field(default_factory=set[str])
 
 
 @dataclass
@@ -434,6 +453,7 @@ def _run_batch(
     run_started: float,
     shard_scope: set[str] | None,
     per_company_timeout_s: float | None,
+    outcomes: Outcomes,
 ) -> int:
     """Scrape, diff, write, and summarize exactly this batch of companies.
 
@@ -592,6 +612,11 @@ def _run_batch(
         )
     log.debug("Scrape phase took %.1fs total", time.monotonic() - scrape_started)
 
+    outcomes.failed |= failed_names
+    # Unfinished companies of an interrupted batch are in neither set.
+    attempted = completed_names if interrupted else {c["name"] for c in companies}
+    outcomes.readable |= attempted - failed_names
+
     failures = sum(1 for r in results if r is None)
     current: list[Job] = [job for r in results if r is not None for job in r]
     log.info(
@@ -668,6 +693,16 @@ def _run_batch(
             job.role_summary = previous[job.id].role_summary
         else:
             job.first_seen = now
+    # A posting back from retirement (its company can be read again, or was
+    # re-enabled) is not new: it keeps the dates it had.
+    returning: dict[str, RetiredJob] = {}
+    if database and limit is None:
+        returning = load_retired(database, (j.id for j in current if j.id not in previous))
+    for job in current:
+        if old := returning.get(job.id):
+            job.first_seen = old.first_seen
+            job.posted_date = old.posted_date or job.posted_date
+            job.role_summary = old.role_summary
 
     # When scoped to one company (on-demand refresh), the full snapshot to
     # diff/save is: everyone else's jobs from the previous snapshot, unchanged,
@@ -697,8 +732,8 @@ def _run_batch(
         full_current = current
 
     new_jobs = diff(previous, full_current)
-    new_ids = {j.id for j in new_jobs}
-    log.info("%d new jobs", len(new_jobs))
+    new_ids = {j.id for j in new_jobs} - returning.keys()
+    log.info("%d new jobs, %d returning", len(new_ids), len(returning))
     for j in new_jobs:
         log.debug("New job: %s — %s @ %s", j.id, j.title, j.company)
     del new_jobs
@@ -782,6 +817,8 @@ def _run_batch(
     if not write_succeeded:
         log.error("Database write failed — run's results were NOT persisted")
         return 1
+    if returning:
+        forget_retired(database, returning)
 
     # Passive WAL checkpoint after the write's own transactions have closed —
     # backstop against the WAL growing unbounded (see checkpoint_wal()'s
@@ -913,10 +950,12 @@ def _shard(
 
 
 def _retirement_targets(
-    companies: list[CompanyConfig], scrapers: dict[str, type[BaseScraper]]
+    companies: list[CompanyConfig],
+    scrapers: dict[str, type[BaseScraper]],
+    unreadable: set[str],
 ) -> tuple[set[tuple[str, str]], set[str]]:
-    """What retire_jobs() should move: (source, company) of every disabled
-    entry, plus whole sources that no enabled entry reads any more. The second
+    """What retire_jobs() should move: (source, company) of every disabled or
+    long-unreadable entry, plus whole sources with no other entry left. The second
     covers boards that store postings under the real employer (gc_jobs), whose
     names are never in config.json."""
     pairs: set[tuple[str, str]] = set()
@@ -926,7 +965,7 @@ def _retirement_targets(
         scraper_cls = scrapers.get(c["board"])
         # A config alias ("emploi_quebec") can differ from the stored source.
         source = scraper_cls.source if scraper_cls else c["board"]
-        if c.get("disabled", ""):
+        if c.get("disabled", "") or c["name"] in unreadable:
             off.add(source)
             pairs |= {(source, c["name"]), (c["board"], c["name"])}
         else:
@@ -1036,7 +1075,12 @@ def run(
     # open forever (sharded write). A company merely deleted from config.json is
     # not covered: mark it disabled first.
     if company is None and limit is None and database:
-        retiring, sources = _retirement_targets(config["companies"], deps.scrapers)
+        unreadable = unreadable_companies(
+            database, CLOSE_UNREADABLE_AFTER, CLOSE_UNREADABLE_MIN_FAILURES
+        ) - set(disabled)
+        if unreadable:
+            log.info("UNREADABLE_COMPANIES %s", json.dumps(sorted(unreadable), ensure_ascii=False))
+        retiring, sources = _retirement_targets(config["companies"], deps.scrapers, unreadable)
         if not deps.retire_jobs(database, retiring, sources):
             log.error("Not scraping: a write now could delete postings that were not retired")
             return 1
@@ -1090,6 +1134,7 @@ def run(
 
     exit_code = 0
     shards_succeeded = 0
+    outcomes = Outcomes()
     for batch, scope in zip(shards, shard_scopes):
         batch_code = _run_batch(
             batch,
@@ -1103,6 +1148,7 @@ def run(
             run_started=run_started,
             shard_scope=scope,
             per_company_timeout_s=per_company_timeout_s,
+            outcomes=outcomes,
         )
         _release_freed_memory()
         if batch_code == 0:
@@ -1114,6 +1160,13 @@ def run(
             exit_code = 1
         elif batch_code == 130 and exit_code == 0:
             exit_code = 130
+
+    # Nothing readable at all means our own connection was down, which says
+    # nothing about the companies.
+    if company is None and limit is None and database and outcomes.readable:
+        record_company_outcomes(
+            database, outcomes.readable, outcomes.failed, {c["name"] for c in all_companies}
+        )
 
     # A caller invoking this as a subprocess (job_pipeline's
     # jobs/scraper_runner.py::run_jobscraper_scrape) only ever sees this
