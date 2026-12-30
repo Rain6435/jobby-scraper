@@ -42,7 +42,7 @@ Inside a company, boards that need a detail request per posting run those reques
 
 ## Per-company timeout
 
-A company still running after `--per-company-timeout` seconds (default 120) is treated as a straggler:
+A company still running after `--per-company-timeout` seconds (default 900) is treated as a straggler:
 
 1. A fresh attempt for that company is queued, and the rest of the batch keeps moving.
 2. The original attempt is not killed (Python cannot safely interrupt a thread blocked in a network call). Its result, whenever it arrives, is discarded.

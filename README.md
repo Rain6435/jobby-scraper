@@ -272,7 +272,7 @@ python -m scraper.main \
 
 - `--concurrency N` (default `16`): Parallel worker threads.
 - `--shard-size N` (default unset/all): Splits run into independent shards to bound memory and isolate database transactions.
-- `--per-company-timeout N` (default `120s`): Abandons and requeues slow stragglers so the thread pool does not stall.
+- `--per-company-timeout N` (default `900s`): Abandons and requeues slow stragglers so the thread pool does not stall.
 - `--no-detail-cache`: Forces detail pages to re-fetch even if the job ID is already known.
 
 On a very small instance (little RAM, no swap), shard with a lower job target and shrink SQLite's page cache:

@@ -22,7 +22,7 @@ python -m scraper.main --url <JOB_URL> [--database <URL>]
 | `--url URL` | none | Parse one job posting link, print it as JSON, and persist it if `--database` is set. Ignores the other scrape flags. |
 | `--verbose` | off | DEBUG logging for every `scraper.*` logger. Same as `LOG_LEVEL=DEBUG`. |
 | `--concurrency N` | 16 | Companies scraped in parallel. |
-| `--per-company-timeout S` | 120 | Seconds before a slow company gets a fresh attempt queued. `0` or negative disables it. |
+| `--per-company-timeout S` | 900 | Seconds before a slow company gets a fresh attempt queued. `0` or negative disables it. |
 | `--shard-size N` | unset | Split a full run into independently written batches of at most N companies. Ignored with `--company`. |
 | `--shard-job-target N` | 20000 | With `--shard-size`, the number of jobs each shard is filled up to. |
 | `--no-detail-cache` | off | Refetch every posting's detail page this run instead of reusing stored descriptions. |
