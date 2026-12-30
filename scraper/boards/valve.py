@@ -50,14 +50,6 @@ class ValveScraper(BaseScraper):
 
     def fetch_jobs(self) -> list[Job]:
         session = make_session()
-        session.headers.update(
-            {
-                "User-Agent": (
-                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                ),
-            }
-        )
 
         log.debug("%s: fetching jobs list from %s", self.name, LIST_URL)
         resp = session.get(LIST_URL, timeout=TIMEOUT)

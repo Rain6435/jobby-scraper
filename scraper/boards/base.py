@@ -14,12 +14,16 @@ import re
 import threading
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
+from types import TracebackType
+from typing import Self
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3 import BaseHTTPResponse
+from urllib3.connectionpool import ConnectionPool
 from urllib3.util import Retry
 
 from scraper.config_types import CompanyConfig
@@ -28,6 +32,10 @@ from scraper.models import Job
 log = logging.getLogger("scraper.boards.base")
 
 DETAIL_FETCH_WORKERS = 16
+
+# The one User-Agent every request to a job site carries. Never imitate a
+# browser: a site that refuses this has refused us.
+USER_AGENT = "JobbyBot/1.0 (+https://jobby.website)"
 
 _session_local = threading.local()
 
@@ -67,6 +75,35 @@ def slugify(name: str) -> str:
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 
 
+def is_challenge_response(status: int, headers: Mapping[str, str]) -> bool:
+    """True when the headers mark a bot check rather than an ordinary error."""
+    if headers.get("cf-mitigated", "").lower() == "challenge":
+        return True
+    return (
+        status == 429
+        and "cloudflare" in headers.get("Server", "").lower()
+        and "text/html" in headers.get("Content-Type", "").lower()
+    )
+
+
+class _RefusalAwareRetry(Retry):
+    """urllib3 Retry that never sends a request again after a bot check."""
+
+    def increment(
+        self,
+        method: str | None = None,
+        url: str | None = None,
+        response: BaseHTTPResponse | None = None,
+        error: Exception | None = None,
+        _pool: ConnectionPool | None = None,
+        _stacktrace: TracebackType | None = None,
+    ) -> Self:
+        if response is not None and is_challenge_response(response.status, response.headers):
+            response.drain_conn()
+            raise RefusedError(f"refused with a bot check (HTTP {response.status}) for {url}")
+        return super().increment(method, url, response, error, _pool, _stacktrace)
+
+
 def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.Session:
     """requests.Session with retry/backoff for transient failures.
 
@@ -83,11 +120,14 @@ def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.S
     connection" warning on a 4000+-posting company), which doesn't break
     anything but defeats connection reuse for every fetch past the 10th.
 
+    Every session identifies itself as USER_AGENT, and a bot check raises
+    RefusedError instead of being retried.
+
     retry_statuses: the statuses retried here. Workday passes them without 429,
     because its 429 is usually a Cloudflare security check that retrying only
     makes worse; it handles 429 itself (see scraper/boards/workday.py).
     """
-    retry = Retry(
+    retry = _RefusalAwareRetry(
         total=4,
         backoff_factor=1.5,  # 1.5s, 3s, 6s, 12s between attempts
         status_forcelist=list(retry_statuses),
@@ -96,6 +136,7 @@ def make_session(retry_statuses: tuple[int, ...] = RETRY_STATUSES) -> requests.S
     )
     adapter = HTTPAdapter(max_retries=retry, pool_maxsize=DETAIL_FETCH_WORKERS)
     session = requests.Session()
+    session.headers["User-Agent"] = USER_AGENT
     session.mount("https://", adapter)
     session.mount("http://", adapter)
     stack: list[list[requests.Session]] | None = getattr(_session_local, "stack", None)
@@ -122,6 +163,8 @@ class RetryLaterError(RuntimeError):
 # How long get_json_with_retry() waits before asking again after an answer
 # that isn't JSON. Module-level so tests can set it to 0.
 NON_JSON_RETRY_DELAY_S = 3.0
+
+_CHALLENGE_MARKERS = ("just a moment", "challenge-platform", "security check", "client challenge")
 
 
 def describe_response(resp: requests.Response, limit: int = 120) -> str:
@@ -151,6 +194,11 @@ def get_json_with_retry(
         try:
             return resp.json()
         except ValueError:
+            head = resp.text[:4000].lower()
+            if resp.headers.get("cf-mitigated") or any(m in head for m in _CHALLENGE_MARKERS):
+                raise RefusedError(
+                    f"{what}: refused with a bot check: {describe_response(resp)}"
+                ) from None
             last = resp
             log.warning(
                 "%s: answer was not JSON (attempt %d/%d): %s",

@@ -43,26 +43,14 @@ are skipped before attempting one.
 Cloudflare security check (December 2026): most Workday tenants now and then
 answer 429 with Cloudflare's "Security Check" HTML page instead of JSON. It
 follows the Workday data centre in the host name (wd1, wd5, ...), not the
-company. Every request goes through a per-data-centre gate:
+company.
 
-- At most SCRAPER_WORKDAY_DC_CONCURRENCY requests at once to one data centre
-  (default 8).
-- A company whose *first* request is refused is given up on at once: no pause,
-  no second try. Most data centres refuse nearly every company in every run,
-  whatever address we ask from. Waiting and asking again made runs take 1.5 to
-  3 hours instead of 50 minutes, and recovered 9 of 263 companies.
-- A company that already got an answer in this run gets one short wait
-  (SCRAPER_WORKDAY_DC_PAUSE_S, default 20 s), then resumes from the blocked page
-  instead of starting over (NXP lost 6 good pages to one 429 on the 7th). The
-  pause holds for everyone midway on that data centre. A second refusal of the
-  same request, or running out of the company's time budget
-  (SCRAPER_WORKDAY_BLOCK_BUDGET_S, default 75 s, under the run's 120 s
-  per-company limit), ends it.
+A security check is a refusal and is final for that company in this run,
+whether it answers the first request or the hundredth: nothing is paused and
+nothing is sent again. WorkdaySecurityCheck is raised, so the company counts as
+failed and keeps its stored postings. At most SCRAPER_WORKDAY_DC_CONCURRENCY
+requests (default 8) go to one data centre at once.
 
-Either way WorkdaySecurityCheck is raised: the company counts as failed, keeps its
-stored postings, and is not tried again in this run (it is a RefusedError).
-
-Nothing here solves or bypasses the check: it only waits and asks less often.
 An ordinary 429 (JSON, no challenge page) is retried, honouring Retry-After.
 """
 
@@ -73,7 +61,6 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass, field
 from typing import NotRequired, TypedDict, cast
 
 import requests
@@ -114,22 +101,11 @@ def _env_number(name: str, default: float) -> float:
     return value if value > 0 else default
 
 
-# Times one request is sent while it keeps getting the security check.
-SECURITY_CHECK_ATTEMPTS = 2
-
-
 class WorkdaySecurityCheck(RefusedError):
     """A Workday data centre answered with Cloudflare's security check page."""
 
 
-@dataclass
-class _DataCentreGate:
-    slots: threading.BoundedSemaphore
-    paused_until: float = 0.0
-    lock: threading.Lock = field(default_factory=threading.Lock)
-
-
-_gates: dict[str, _DataCentreGate] = {}
+_gates: dict[str, threading.BoundedSemaphore] = {}
 _gates_lock = threading.Lock()
 
 
@@ -142,18 +118,17 @@ def data_centre(url: str) -> str:
     return host.group(1).lower() if host else url
 
 
-def _gate(dc: str) -> _DataCentreGate:
+def _gate(dc: str) -> threading.BoundedSemaphore:
     with _gates_lock:
         gate = _gates.get(dc)
         if gate is None:
             limit = int(_env_number("SCRAPER_WORKDAY_DC_CONCURRENCY", 8))
-            gate = _DataCentreGate(threading.BoundedSemaphore(limit))
-            _gates[dc] = gate
+            gate = _gates[dc] = threading.BoundedSemaphore(limit)
         return gate
 
 
 def reset_data_centre_gates() -> None:
-    """Forget every gate and pause (tests; a long-lived process between runs)."""
+    """Forget every gate (tests)."""
     with _gates_lock:
         _gates.clear()
 
@@ -181,45 +156,6 @@ def _retry_after_s(resp: requests.Response) -> float:
     return min(max(wait, 0.0), RATE_LIMIT_MAX_WAIT_S)
 
 
-def _pause_data_centre(gate: _DataCentreGate, dc: str, status: int) -> float:
-    """Pause dc briefly; returns when the pause ends (monotonic time)."""
-    pause = _env_number("SCRAPER_WORKDAY_DC_PAUSE_S", 20)
-    with gate.lock:
-        now = time.monotonic()
-        first = gate.paused_until <= now
-        gate.paused_until = max(gate.paused_until, now + pause)
-        until = gate.paused_until
-    if first:
-        log.warning(
-            "Workday %s answered with a Cloudflare security check (HTTP %d) — "
-            "pausing requests to %s for %.0fs",
-            dc,
-            status,
-            dc,
-            pause,
-        )
-    return until
-
-
-def _wait_for_pause(gate: _DataCentreGate, dc: str, deadline: float | None) -> None:
-    """Sleep until dc's pause is over, or raise if that passes the deadline."""
-    while True:
-        remaining = gate.paused_until - time.monotonic()
-        if remaining <= 0:
-            return
-        if deadline is not None and time.monotonic() + remaining > deadline:
-            raise WorkdaySecurityCheck(
-                f"Workday {dc} is paused after a Cloudflare security check and the "
-                "company's time budget would run out waiting"
-            )
-        time.sleep(remaining)
-
-
-def block_deadline() -> float:
-    """The monotonic time by which one company should stop waiting on blocks."""
-    return time.monotonic() + _env_number("SCRAPER_WORKDAY_BLOCK_BUDGET_S", 75)
-
-
 def gated_request(
     session: requests.Session,
     method: str,
@@ -227,39 +163,22 @@ def gated_request(
     *,
     timeout: float,
     json: dict[str, str | int | dict[str, str]] | None = None,
-    deadline: float | None = None,
-    first: bool = False,
 ) -> requests.Response:
     """session.request() through this URL's data-centre gate (see module docstring).
 
-    deadline (monotonic): stop waiting out security-check pauses past it.
-    first: the company's first request. It never waits, and a security check
-    raises WorkdaySecurityCheck right away.
+    A security check raises WorkdaySecurityCheck; the request is not sent again.
     """
     dc = data_centre(url)
     gate = _gate(dc)
-    blocked = 0
     rate_limited = 0
     while True:
-        if not first:
-            _wait_for_pause(gate, dc, deadline)
-        with gate.slots:
+        with gate:
             resp = session.request(method, url, json=json, timeout=timeout)
         if is_security_check(resp):
-            if first:
-                raise WorkdaySecurityCheck(
-                    f"Workday {dc} refused with a Cloudflare security check "
-                    f"(HTTP {resp.status_code})"
-                )
-            blocked += 1
-            until = _pause_data_centre(gate, dc, resp.status_code)
-            if blocked >= SECURITY_CHECK_ATTEMPTS or (deadline is not None and until > deadline):
-                raise WorkdaySecurityCheck(
-                    f"Workday {dc} answered with a Cloudflare security check "
-                    f"(HTTP {resp.status_code}) {blocked} time(s) for {url}"
-                )
-            log.debug("%s: security check (%d), sending again after the pause", url, blocked)
-            continue
+            raise WorkdaySecurityCheck(
+                f"Workday {dc} refused with a Cloudflare security check "
+                f"(HTTP {resp.status_code}) for {url}"
+            )
         if resp.status_code != 429:
             return resp
         rate_limited += 1
@@ -326,9 +245,6 @@ class WorkdayScraper(BaseScraper):
         # telling a security check apart from an ordinary rate limit.
         session = make_session(tuple(c for c in RETRY_STATUSES if c != 429))
         session.headers.update({"Accept": "application/json"})
-        # How long this company may keep waiting out security-check pauses
-        # (list and detail requests together) before it gives up for now.
-        deadline = block_deadline()
 
         while total is None or (offset < total and len(postings) < MAX_JOBS):
             log.debug("%s: fetching offset=%d", self.name, offset)
@@ -343,8 +259,6 @@ class WorkdayScraper(BaseScraper):
                     "searchText": search_text,
                 },
                 timeout=TIMEOUT,
-                deadline=deadline,
-                first=total is None,
             )
             resp.raise_for_status()
             data: WorkdayJobPostingsResponse = resp.json()
@@ -379,7 +293,6 @@ class WorkdayScraper(BaseScraper):
                 detail_base,
                 postings_by_job_id[job_id].get("externalPath", ""),
                 (postings_by_job_id[job_id].get("locationsText") or "").strip(),
-                deadline,
             ),
         )
 
@@ -430,7 +343,6 @@ class WorkdayScraper(BaseScraper):
         detail_base: str,
         external_path: str,
         locations_text: str,
-        deadline: float | None = None,
     ) -> tuple[list[str], str, str]:
         """Fetch the job detail endpoint for every posting (not just
         multi-location ones) to resolve 'N Locations' placeholders and get the
@@ -451,7 +363,6 @@ class WorkdayScraper(BaseScraper):
                 "GET",
                 f"{detail_base}{external_path}",
                 timeout=TIMEOUT,
-                deadline=deadline,
             )
             resp.raise_for_status()
             detail: WorkdayJobDetailResponse = resp.json()
@@ -464,7 +375,7 @@ class WorkdayScraper(BaseScraper):
             description = html_to_text(info.get("jobDescription", ""))
             posted_on = info.get("postedOn", "").strip()
             return locations, description, posted_on
-        except WorkdaySecurityCheck:
+        except RefusedError:
             # Fail the company (keeping its stored postings) rather than store
             # new jobs with an empty description that the cache then keeps.
             raise

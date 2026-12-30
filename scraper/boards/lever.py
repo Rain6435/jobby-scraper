@@ -61,7 +61,7 @@ class LeverScraper(BaseScraper):
         cfg: LeverConfig = cast(LeverConfig, self.company)
         company = cfg["company"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
         resp = session.get(API.format(company=company), params={"mode": "json"}, timeout=TIMEOUT)

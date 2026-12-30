@@ -42,7 +42,7 @@ class PersonioScraper(BaseScraper):
         cfg: PersonioConfig = cast(PersonioConfig, self.company)
         company = cfg["company"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/xml"})
+        session.headers.update({"Accept": "application/xml"})
 
         log.debug("%s: fetching job list", self.name)
         resp = session.get(API.format(company=company), timeout=TIMEOUT)

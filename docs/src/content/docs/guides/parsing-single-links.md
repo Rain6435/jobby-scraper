@@ -21,7 +21,7 @@ The job is printed to stdout as JSON (every field of the [`Job` model](/jobby-sc
 
 ## How a URL is resolved
 
-1. **Known ATS patterns.** The URL is matched against dedicated parsers, which call the board's own API for that one posting: Workday, Greenhouse, Ashby, Lever, SmartRecruiters, Rippling, BambooHR, Workable and GC Jobs (Government of Canada).
+1. **Known ATS patterns.** The URL is matched against dedicated parsers, which call the board's own API for that one posting: Workday, Greenhouse, Ashby, Lever, SmartRecruiters, Rippling, BambooHR and Workable. GC Jobs links are not read automatically while that board is off pending permission.
 2. **Redirects.** If nothing matched, the page is fetched with redirects followed, and the final URL is tried against the same parsers. This catches vanity links and URL shorteners that land on an ATS.
 3. **Generic HTML.** Otherwise the page's Schema.org `JobPosting` JSON-LD is used, falling back to OpenGraph and HTML meta tags.
 

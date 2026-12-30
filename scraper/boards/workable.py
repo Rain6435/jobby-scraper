@@ -70,7 +70,7 @@ class WorkableScraper(BaseScraper):
         company: WorkableConfig = cast(WorkableConfig, self.company)
         slug = company["company"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
         resp = session.get(API.format(slug=slug), params={"details": "true"}, timeout=TIMEOUT)

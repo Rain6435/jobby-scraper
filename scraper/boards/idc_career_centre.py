@@ -3,9 +3,8 @@
 Not a per-employer integration, like usajobs/climatebase/cma_heritage — one
 config entry covers the whole board. Confirmed live via `curl`: no
 CAPTCHA, no bot-detection challenge — but it does 403 the bare
-`python-requests` User-Agent specifically (same as several other boards in
-this codebase — ashby.py, greenhouse.py, etc. — already set a
-`Mozilla/5.0` User-Agent for the same reason). Backed by the **WP Job
+`python-requests` User-Agent specifically; our own JobbyBot one
+(base.USER_AGENT) is accepted. Backed by the **WP Job
 Manager** WordPress plugin's standard RSS feed (a documented, well-known
 plugin pattern — not a bespoke/reverse-engineered API); parsing is shared
 with cip_planning.py via wp_job_manager.py, since both sites turned out to
@@ -45,7 +44,7 @@ class IdcCareerCentreScraper(BaseScraper):
 
     def fetch_jobs(self) -> list[Job]:
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/rss+xml"})
+        session.headers.update({"Accept": "application/rss+xml"})
         resp = session.get(FEED_URL, timeout=TIMEOUT)
         resp.raise_for_status()
 

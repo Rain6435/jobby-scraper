@@ -74,7 +74,7 @@ class SmartRecruitersScraper(BaseScraper):
         company = cfg["company"]
         url = API.format(company=company)
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         postings_by_id: dict[str, SmartRecruitersPosting] = {}
         offset = 0

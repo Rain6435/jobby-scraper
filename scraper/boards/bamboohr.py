@@ -64,7 +64,7 @@ class BambooHRScraper(BaseScraper):
         company: BambooHrConfig = cast(BambooHrConfig, self.company)
         subdomain = company["company"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
         list_url = LIST_URL.format(company=subdomain)

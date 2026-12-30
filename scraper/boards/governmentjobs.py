@@ -71,7 +71,7 @@ class GovernmentJobsScraper(BaseScraper):
         cfg: GovernmentJobsConfig = cast(GovernmentJobsConfig, self.company)
         agency = cfg["agency"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/xml, text/xml"})
+        session.headers.update({"Accept": "application/xml, text/xml"})
 
         log.debug("%s: fetching job list for agency=%s", self.name, agency)
         resp = session.get(API.format(agency=agency), timeout=TIMEOUT)

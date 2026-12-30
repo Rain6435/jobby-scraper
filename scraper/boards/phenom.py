@@ -131,10 +131,6 @@ class PhenomScraper(BaseScraper):
         """Fetch a single page of results and return (totalHits, raw_jobs)."""
         url = f"{search_url}?from={offset}&s=1"
         headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         }
         try:
@@ -154,14 +150,8 @@ class PhenomScraper(BaseScraper):
     def _fetch_detail_description(self, portal_url: str, job_id: str, fallback: str) -> str:
         """Fetch the full job description from the individual job detail page."""
         url = f"{portal_url}/job/{job_id}"
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
-        }
         try:
-            resp = self.session.get(url, headers=headers, timeout=TIMEOUT)
+            resp = self.session.get(url, timeout=TIMEOUT)
             resp.raise_for_status()
             ddo = extract_ddo(resp.text)
             if not ddo:

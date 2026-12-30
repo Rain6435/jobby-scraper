@@ -10,7 +10,6 @@ from scraper.boards import workday as workday_module
 from scraper.boards.base import RefusedError
 from scraper.boards.workday import (
     PAGE_SIZE,
-    SECURITY_CHECK_ATTEMPTS,
     WorkdayJobDetailResponse,
     WorkdayJobPosting,
     WorkdayJobPostingsResponse,
@@ -403,15 +402,10 @@ class FakeClock:
     """Stands in for the workday module's `time`: sleeping moves the clock."""
 
     def __init__(self) -> None:
-        self.now = 1000.0
         self.slept: list[float] = []
-
-    def monotonic(self) -> float:
-        return self.now
 
     def sleep(self, seconds: float) -> None:
         self.slept.append(seconds)
-        self.now += seconds
 
 
 @pytest.fixture
@@ -432,34 +426,6 @@ def _challenge(url: str = COMPANY["url"]) -> None:
     )
 
 
-@responses.activate
-def test_blocked_page_is_resumed_after_the_pause(clock: FakeClock) -> None:
-    # NXP lost 6 good pages to one blocked 7th page. Now the blocked page is
-    # asked again after the pause and the list continues from there.
-    first = [posting(rid=f"JR-{i}", path=f"/job/{i}") for i in range(PAGE_SIZE)]
-    responses.add(
-        responses.POST, COMPANY["url"], json={"total": PAGE_SIZE + 1, "jobPostings": first}
-    )
-    _challenge()
-    responses.add(
-        responses.POST,
-        COMPANY["url"],
-        json={"total": 0, "jobPostings": [posting(rid="JR-last", path="/job/last")]},
-    )
-    mock_any_detail()
-
-    jobs = WorkdayScraper(COMPANY).fetch_jobs()
-
-    assert len(jobs) == PAGE_SIZE + 1
-    offsets = [
-        json.loads(cast(bytes, c.request.body))["offset"]
-        for c in responses.calls
-        if c.request.method == "POST"
-    ]
-    assert offsets == [0, PAGE_SIZE, PAGE_SIZE]  # resumed at the blocked page
-    assert clock.slept == [20.0]
-
-
 def _first_page() -> None:
     postings = [posting(rid=f"JR-{i}", path=f"/job/{i}") for i in range(PAGE_SIZE)]
     responses.add(
@@ -468,19 +434,20 @@ def _first_page() -> None:
 
 
 @responses.activate
-def test_block_that_lasts_midway_fails_the_company(clock: FakeClock) -> None:
+def test_security_check_midway_is_not_sent_again(clock: FakeClock) -> None:
     _first_page()
     _challenge()
+    # Would answer a resend; it must never be asked.
+    responses.add(responses.POST, COMPANY["url"], json={"total": 0, "jobPostings": []})
     with pytest.raises(WorkdaySecurityCheck, match="security check"):
         WorkdayScraper(COMPANY).fetch_jobs()
-    assert len(responses.calls) == 1 + SECURITY_CHECK_ATTEMPTS
+    assert len(responses.calls) == 2  # page 1, then the refused page once
+    assert clock.slept == []
     assert isinstance(WorkdaySecurityCheck("x"), RefusedError)  # no second try
 
 
 @responses.activate
-def test_refused_first_request_gives_up_at_once_without_holding_up_others(
-    clock: FakeClock,
-) -> None:
+def test_refused_first_request_does_not_hold_up_others(clock: FakeClock) -> None:
     _challenge()
     with pytest.raises(WorkdaySecurityCheck):
         WorkdayScraper(COMPANY).fetch_jobs()
@@ -489,19 +456,6 @@ def test_refused_first_request_gives_up_at_once_without_holding_up_others(
     # Another company on the same data centre still gets its own chance.
     responses.add(responses.POST, OTHER_WD3["url"], json={"total": 0, "jobPostings": []})
     assert WorkdayScraper(OTHER_WD3).fetch_jobs() == []
-    assert clock.slept == []
-
-
-@responses.activate
-def test_gives_up_when_waiting_would_pass_the_budget(
-    clock: FakeClock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("SCRAPER_WORKDAY_BLOCK_BUDGET_S", "5")  # shorter than the 20 s pause
-    _first_page()
-    _challenge()
-    with pytest.raises(WorkdaySecurityCheck):
-        WorkdayScraper(COMPANY).fetch_jobs()
-    assert len(responses.calls) == 2
     assert clock.slept == []
 
 

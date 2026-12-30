@@ -80,7 +80,7 @@ class GreenhouseScraper(BaseScraper):
         company: GreenhouseConfig = cast(GreenhouseConfig, self.company)
         token = company["token"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         log.debug("%s: fetching job list", self.name)
         resp = session.get(API.format(token=token), params={"content": "true"}, timeout=TIMEOUT)

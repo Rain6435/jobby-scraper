@@ -27,6 +27,7 @@ from typing import cast
 import requests
 from requests.adapters import HTTPAdapter
 
+from scraper.boards.base import USER_AGENT
 from scraper.config_types import CompanyConfig
 
 log = logging.getLogger("scraper.logos")
@@ -37,7 +38,7 @@ CANVAS_SIZE = 128
 DEFAULT_TIMEOUT = 5
 
 HEADERS = {
-    "User-Agent": "JobScraperBot/1.0 (+https://github.com/Rain6435/jobby-scraper)",
+    "User-Agent": USER_AGENT,
     "Accept": "image/svg+xml,image/*,*/*;q=0.8",
 }
 

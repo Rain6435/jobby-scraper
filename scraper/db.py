@@ -43,12 +43,13 @@ are additive metadata, not part of row identity.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sqlite3
 import time
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import batched
 
 from sqlalchemy import (
@@ -66,6 +67,7 @@ from sqlalchemy import (
     event,
     func,
     inspect,
+    or_,
     select,
     text,
 )
@@ -86,7 +88,7 @@ companies_table = Table(
     Column("blurb", Text, nullable=False, server_default=""),
     # Umbrella label (e.g. "Government of Canada") for a company row whose
     # `name` is actually a narrower entity a board maps per-posting (e.g.
-    # gc_jobs.py's per-department company names) — "" when `name` needs no
+    # one government department per posting) — "" when `name` needs no
     # broader grouping. See Job.company_group.
     Column("group_name", String, nullable=False, server_default=""),
     # Relative path to unified company SVG logo file (e.g. "data/logos/apple.svg")
@@ -202,6 +204,25 @@ job_locations_table = Table(
     Column("location_id", Integer, ForeignKey("locations.id"), nullable=False),
     Column("ordinal", Integer, nullable=False),
     UniqueConstraint("job_id", "ordinal"),
+)
+
+# Postings we stopped scraping (disabled company or source), kept out of
+# `jobs` so consumers no longer see them as open. See retire_jobs(). Plain
+# strings, not lookup-table ids: a whole-pool write empties those tables.
+retired_jobs_table = Table(
+    "retired_jobs",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("company", String, nullable=False),
+    Column("source", String, nullable=False),
+    Column("title", String, nullable=False),
+    Column("url", String, nullable=False),
+    Column("posted_date", String, nullable=True),
+    Column("first_seen", String, nullable=False),
+    Column("description", Text, nullable=False),
+    Column("role_summary", Text, nullable=False),
+    Column("locations", Text, nullable=False),  # JSON list, in posting order
+    Column("retired_at", String, nullable=False),
 )
 
 
@@ -871,6 +892,79 @@ def write_jobs(
             stage,
             elapsed,
         )
+        return False
+
+
+def retire_jobs(database_url: str, boards: set[tuple[str, str]], sources: set[str]) -> bool:
+    """Move postings we no longer scrape from `jobs` to `retired_jobs`.
+
+    boards: (source, company) pairs, one per disabled config entry. sources:
+    whole sources we stopped reading. Consumers read only `jobs`, so moved
+    postings stop being presented as open, and nothing is deleted.
+
+    One transaction: a posting is in one table or the other. Returns False on
+    failure, and the caller must then not write, since a write could drop them.
+    """
+    try:
+        with get_engine(database_url).begin() as conn:
+            rows = conn.execute(
+                select(
+                    jobs_table,
+                    companies_table.c.name.label("company"),
+                    sources_table.c.name.label("source"),
+                )
+                .join(companies_table, companies_table.c.id == jobs_table.c.company_id)
+                .join(sources_table, sources_table.c.id == jobs_table.c.source_id)
+                .where(
+                    or_(
+                        sources_table.c.name.in_(sources),
+                        companies_table.c.name.in_({company for _, company in boards}),
+                    )
+                )
+            ).mappings()
+            retired = {
+                str(r["id"]): dict(r)
+                for r in rows
+                if r["source"] in sources or (r["source"], r["company"]) in boards
+            }
+            if not retired:
+                return True
+            ids = list(retired)
+            retired_at = datetime.now(UTC).isoformat(timespec="seconds")
+            for start in range(0, len(ids), _WRITE_CHUNK_SIZE):
+                chunk = ids[start : start + _WRITE_CHUNK_SIZE]
+                locations: dict[str, list[str]] = {}
+                for row in conn.execute(
+                    select(job_locations_table.c.job_id, locations_table.c.name)
+                    .join(
+                        locations_table,
+                        locations_table.c.id == job_locations_table.c.location_id,
+                    )
+                    .where(job_locations_table.c.job_id.in_(chunk))
+                    .order_by(job_locations_table.c.job_id, job_locations_table.c.ordinal)
+                ).mappings():
+                    locations.setdefault(str(row["job_id"]), []).append(str(row["name"]))
+                conn.execute(retired_jobs_table.delete().where(retired_jobs_table.c.id.in_(chunk)))
+                conn.execute(
+                    retired_jobs_table.insert(),
+                    [
+                        {
+                            **{
+                                c.name: retired[i][c.name]
+                                for c in retired_jobs_table.columns
+                                if c.name not in ("locations", "retired_at")
+                            },
+                            "locations": json.dumps(locations.get(i, []), ensure_ascii=False),
+                            "retired_at": retired_at,
+                        }
+                        for i in chunk
+                    ],
+                )
+                _delete_jobs(conn, chunk)
+        log.info("Moved %d stored postings we no longer scrape to retired_jobs", len(ids))
+        return True
+    except Exception:
+        log.exception("Could not retire postings in %s", _redacted(database_url))
         return False
 
 

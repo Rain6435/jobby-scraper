@@ -33,7 +33,7 @@ class Job:
     company_blurb: str = ""  # short AI blurb about the company, from config.json
     company_logo: str = ""  # path to unified company SVG logo file, from config.json
     # Umbrella label for boards that map many distinct per-posting `company`
-    # values (e.g. gc_jobs.py's per-department "RCMP"/"Health Canada"/etc.)
+    # values (e.g. one government department per posting, "RCMP"/"Health Canada")
     # under one broader entity ("Government of Canada"). "" for every board
     # where `company` is already the right filterable identity on its own.
     company_group: str = ""

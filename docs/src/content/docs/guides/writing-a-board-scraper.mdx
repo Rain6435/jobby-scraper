@@ -105,7 +105,7 @@ A board is one Python module in [`scraper/boards/`](https://github.com/Rain6435/
 
 ## Rules every board follows
 
-- **Build the session with `make_session()`**, never `requests.Session()`. It adds retries with exponential backoff on 429 and 5xx and honors `Retry-After`. Add headers on top of it if the host needs them (several hosts 403 the default `python-requests` user agent, so many boards set `User-Agent: Mozilla/5.0`).
+- **Build the session with `make_session()`**, never `requests.Session()`. It adds retries with exponential backoff on 429 and 5xx and honors `Retry-After`. It also sends our `JobbyBot` user agent: don't override it or imitate a browser. Add only functional headers (`Accept`, `Content-Type`, language) on top. If a host refuses, the company fails for this run.
 - **The id must be stable.** Use `f"{self.slug}:{<the board's own requisition or posting id>}"`. Never use something that changes between runs, such as a list index or a URL with a tracking parameter.
 - **Store everything.** Do not filter by title, keyword, location or age. Filtering belongs to consumers.
 - **Do not truncate descriptions.** Call `html_to_text(html)` without `max_chars`.

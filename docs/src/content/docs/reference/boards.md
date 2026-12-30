@@ -79,6 +79,8 @@ One entry covers a whole board with many employers. `Job.company` is set per pos
 
 `gc_jobs` sets each posting's `company` to the hiring department and its `company_group` (stored as `companies.group_name`) to the config entry's name, so consumers can group the departments together.
 
+`gc_jobs` is currently off pending permission: Canada.ca terms require written permission for commercial redistribution, and the site's `robots.txt` cannot be read.
+
 ## Notes
 
 - **Search options are not filters for the pool.** Some custom portals accept `query`, `keyword`, `location` or `category` to narrow what they fetch. None of the current `config.json` entries use them; the pool is meant to hold every listing.

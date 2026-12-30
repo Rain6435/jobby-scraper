@@ -68,7 +68,7 @@ class ReliefwebScraper(BaseScraper):
 
         appname = os.environ.get("RELIEFWEB_APPNAME") or "jobby-scraper"
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         jobs: list[Job] = []
         for page in range(MAX_PAGES):

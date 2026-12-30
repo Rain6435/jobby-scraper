@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, select
 import scraper.main as main_module
 from scraper.boards.base import BaseScraper
 from scraper.config_types import CompanyConfig
-from scraper.db import jobs_table, locations_table
+from scraper.db import jobs_table, locations_table, retired_jobs_table, write_jobs
 from scraper.models import Job
 
 
@@ -1256,6 +1256,52 @@ def test_sharded_run_keeps_postings_stored_under_an_employers_own_name(tmp_path:
 
     assert main_module.run(database=db_url, deps=deps, shard_size=1) == 0
     assert db_job_ids(db_url) == {"usajobs:1", "acme:1"}
+
+
+@pytest.mark.parametrize("shard_size", [None, 1])
+def test_disabled_and_refused_postings_are_retired_not_deleted(
+    tmp_path: Path, shard_size: int | None
+) -> None:
+    companies: list[CompanyConfig] = [{"name": n, "board": "stub"} for n in ("Acme", "Gone")]
+    gone = job("Gone", "gone:1")
+    gone.description = "kept text"
+    gone.locations = ["Paris, France", "Remote"]
+    department = job("Some Department", "government-of-canada:1")
+    department.source = "gc_jobs"
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=companies,
+        jobs_by_company={"Acme": [job("Acme", "acme:1")], "Gone": [gone]},
+    )
+    assert main_module.run(database=db_url, deps=deps, shard_size=shard_size) == 0
+    assert write_jobs(db_url, [department], set(), scope_companies={"Some Department"})
+
+    companies[1]["disabled"] = "robots.txt disallows it"
+    companies.append({"name": "Government of Canada", "board": "gc_jobs", "disabled": "off"})
+    write_config(deps.config_path, companies)
+
+    # Twice: retiring is safe to repeat.
+    for _ in range(2):
+        assert main_module.run(database=db_url, deps=deps, shard_size=shard_size) == 0
+    assert db_job_ids(db_url) == {"acme:1"}
+    with create_engine(db_url).connect() as conn:
+        kept = {r.id: r for r in conn.execute(select(retired_jobs_table))}
+    assert set(kept) == {"gone:1", "government-of-canada:1"}
+    assert kept["gone:1"].description == "kept text"
+    assert kept["gone:1"].locations == '["Paris, France", "Remote"]'
+
+
+def test_run_writes_nothing_if_retiring_fails(tmp_path: Path) -> None:
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": "Acme", "board": "stub"}],
+        jobs_by_company={"Acme": [job("Acme", "acme:1")]},
+    )
+    writes = CountingWriteJobsStub(success=True)
+    deps.write_jobs = writes
+    deps.retire_jobs = lambda database, boards, sources: False
+    assert main_module.run(database=db_url, deps=deps) == 1
+    assert writes.calls == 0
 
 
 def test_disabled_company_still_runs_with_company_flag(tmp_path: Path) -> None:

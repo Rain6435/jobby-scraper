@@ -35,7 +35,8 @@
       "name": "Valve",
       "board": "valve",
       "blurb": "Video game developer, publisher, and digital distribution company known for Steam, Half-Life, Portal, and the Steam Deck hardware platform.",
-      "logo": "data/logos/valve.svg"
+      "logo": "data/logos/valve.svg",
+      "disabled": "robots.txt disallows the path this board reads (Dec 2026)"
     },
     {
       "name": "TikTok",
@@ -53,14 +54,16 @@
       "name": "Google",
       "board": "google",
       "blurb": "Multinational technology leader specializing in search engine technology, cloud computing (GCP), online advertising, computer software, and artificial intelligence.",
-      "logo": "data/logos/google.svg"
+      "logo": "data/logos/google.svg",
+      "disabled": "robots.txt disallows the path this board reads (Dec 2026)"
     },
     {
       "name": "Google DeepMind",
       "board": "google",
       "company_name": "DeepMind",
       "blurb": "World-leading artificial intelligence research laboratory committed to solving intelligence to advance science and benefit humanity.",
-      "logo": "data/logos/google-deepmind.svg"
+      "logo": "data/logos/google-deepmind.svg",
+      "disabled": "robots.txt disallows the path this board reads (Dec 2026)"
     },
     {
       "name": "Electronic Arts",
@@ -4773,7 +4776,8 @@
       "name": "Align Technology",
       "board": "pinpoint",
       "company": "jobs-aligntech",
-      "logo": "data/logos/align-technology.svg"
+      "logo": "data/logos/align-technology.svg",
+      "disabled": "robots.txt disallows the Pinpoint path this board reads (Dec 2026)"
     },
     {
       "name": "Baker Hughes",
@@ -7261,7 +7265,8 @@
       "name": "Government of Canada",
       "board": "gc_jobs",
       "blurb": "Federal public service of Canada offering career opportunities across all federal departments, agencies, and Crown corporations.",
-      "logo": "data/logos/government-of-canada.svg"
+      "logo": "data/logos/government-of-canada.svg",
+      "disabled": "Off pending permission: Canada.ca terms require written permission for commercial redistribution, and the site's robots.txt cannot be read (connection reset)."
     },
     {
       "name": "Québec emploi",

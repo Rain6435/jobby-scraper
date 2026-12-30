@@ -105,7 +105,7 @@ class JobviteScraper(BaseScraper):
         cfg: JobviteConfig = cast(JobviteConfig, self.company)
         company_id = cfg["company_id"]
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/xml, text/xml"})
+        session.headers.update({"Accept": "application/xml, text/xml"})
 
         log.debug("%s: fetching job list", self.name)
         resp = session.get(API.format(company_id=company_id), timeout=TIMEOUT)

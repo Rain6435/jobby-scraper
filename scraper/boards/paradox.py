@@ -251,7 +251,6 @@ class ParadoxScraper(BaseScraper):
         session = make_session()
         session.headers.update(
             {
-                "User-Agent": "Mozilla/5.0 (compatible; jobby-scraper/1.0)",
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             }
         )

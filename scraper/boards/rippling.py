@@ -69,7 +69,7 @@ class RipplingScraper(BaseScraper):
         board_id = company["board_id"]
         url = API.format(board_id=board_id)
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        session.headers.update({"Accept": "application/json"})
 
         items_by_id: dict[str, RipplingItem] = {}
         page = 0

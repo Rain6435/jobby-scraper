@@ -79,6 +79,7 @@ from scraper.db import (
     checkpoint_wal,
     load_job_counts_by_company,
     load_previous,
+    retire_jobs,
     update_role_summary,
     write_jobs,
 )
@@ -131,6 +132,7 @@ class RunDeps:
     load_job_counts_by_company: Callable[[str], dict[str, int]] = load_job_counts_by_company
     update_role_summary: Callable[[str, str, str], bool] = update_role_summary
     checkpoint_wal: Callable[[str], None] = checkpoint_wal
+    retire_jobs: Callable[[str, set[tuple[str, str]], set[str]], bool] = retire_jobs
 
 
 def _configure_log_level(verbose: bool) -> None:
@@ -910,6 +912,28 @@ def _shard(
     return shards
 
 
+def _retirement_targets(
+    companies: list[CompanyConfig], scrapers: dict[str, type[BaseScraper]]
+) -> tuple[set[tuple[str, str]], set[str]]:
+    """What retire_jobs() should move: (source, company) of every disabled
+    entry, plus whole sources that no enabled entry reads any more. The second
+    covers boards that store postings under the real employer (gc_jobs), whose
+    names are never in config.json."""
+    pairs: set[tuple[str, str]] = set()
+    off: set[str] = set()
+    on: set[str] = set()
+    for c in companies:
+        scraper_cls = scrapers.get(c["board"])
+        # A config alias ("emploi_quebec") can differ from the stored source.
+        source = scraper_cls.source if scraper_cls else c["board"]
+        if c.get("disabled", ""):
+            off.add(source)
+            pairs |= {(source, c["name"]), (c["board"], c["name"])}
+        else:
+            on.add(source)
+    return pairs, off - on
+
+
 def run(
     url: str | None = None,
     company: str | None = None,
@@ -1007,6 +1031,15 @@ def run(
     disabled = {c["name"]: r for c in config["companies"] if (r := c.get("disabled", ""))}
     all_companies = [c for c in config["companies"] if c["name"] not in disabled]
     job_counts_by_company: dict[str, int] = {}
+    # Postings of disabled companies leave the live table before any write,
+    # which would otherwise delete them (whole-pool write) or leave them looking
+    # open forever (sharded write). A company merely deleted from config.json is
+    # not covered: mark it disabled first.
+    if company is None and limit is None and database:
+        retiring, sources = _retirement_targets(config["companies"], deps.scrapers)
+        if not deps.retire_jobs(database, retiring, sources):
+            log.error("Not scraping: a write now could delete postings that were not retired")
+            return 1
     if company is not None:
         selected = [c for c in config["companies"] if c["name"] == company]
         if not selected:
@@ -1081,28 +1114,6 @@ def run(
             exit_code = 1
         elif batch_code == 130 and exit_code == 0:
             exit_code = 130
-
-    # A sharded write only touches its own shard's companies, so jobs of a
-    # disabled company would otherwise stay in the pool forever. (An unsharded
-    # full run replaces everything, so it drops them already.)
-    #
-    # Only names marked "disabled", never "every stored name that isn't in
-    # config.json": boards such as usajobs, quebec_emploi, gc_jobs and
-    # climatebase store each posting under its real employer, and those names
-    # are never in config.json. A company deleted from config.json therefore
-    # keeps its stored jobs; mark it disabled first to have them removed.
-    if company is None and limit is None and database and len(shards) > 1 and exit_code != 130:
-        stale = set(job_counts_by_company) & set(disabled)
-        if stale:
-            log.info(
-                "Removing stored jobs of %d disabled compan%s: %s",
-                len(stale),
-                "y" if len(stale) == 1 else "ies",
-                ", ".join(sorted(stale)),
-            )
-            if not deps.write_jobs(database, [], set(), scope_companies=stale):
-                log.error("Could not remove jobs of disabled companies")
-                exit_code = 1
 
     # A caller invoking this as a subprocess (job_pipeline's
     # jobs/scraper_runner.py::run_jobscraper_scrape) only ever sees this

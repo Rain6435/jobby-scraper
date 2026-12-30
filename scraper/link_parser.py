@@ -48,6 +48,7 @@ class CompanyLookup:
         self.config_path: Path | str | None = config_path
         self._by_board_key: dict[tuple[str, str], CompanyConfig] = {}
         self._by_host: dict[str, CompanyConfig] = {}
+        self._enabled_boards: set[str] = set()
         self._load(config_path or CONFIG_PATH)
 
     def _load(self, path: Path | str) -> None:
@@ -62,6 +63,8 @@ class CompanyLookup:
                 name = c.get("name", "")
                 if not board or not name:
                     continue
+                if not c.get("disabled", ""):
+                    self._enabled_boards.add(board)
 
                 raw_entry = cast("dict[str, object]", c)
 
@@ -107,6 +110,10 @@ class CompanyLookup:
                             self._by_host[host] = c
         except Exception as exc:
             log.warning("Failed to load config.json for company lookup: %s", exc)
+
+    def is_enabled(self, *boards: str) -> bool:
+        """True when config.json has an entry for one of boards that isn't disabled."""
+        return not self._enabled_boards.isdisjoint(boards)
 
     def resolve(
         self,
@@ -186,7 +193,7 @@ def _parse_workday(
     tenant, site, job_path, host = params
 
     api_url = f"https://{host}/wday/cxs/{tenant}/{site}/job/{job_path}"
-    headers = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
+    headers = {"Accept": "application/json"}
     try:
         resp = session.get(api_url, headers=headers, timeout=DEFAULT_TIMEOUT)
         resp.raise_for_status()
@@ -549,7 +556,7 @@ def _parse_rippling(
     try:
         resp = session.get(
             api_url,
-            headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"},
+            headers={"Accept": "application/json"},
             timeout=DEFAULT_TIMEOUT,
         )
         resp.raise_for_status()
@@ -750,6 +757,11 @@ def _parse_gc_jobs(
     parsed = urlparse(url)
     if "emploisfp-psjobs.cfp-psc.gc.ca" not in parsed.netloc:
         return None
+    if not lookup.is_enabled("gc_jobs", "gcjobs"):
+        raise JobParseError(
+            "GC Jobs is not read automatically while it is off pending permission. "
+            f"Open the posting in your browser: {url}"
+        )
 
     qs = parse_qs(parsed.query)
     poster_id = qs.get("poster", [""])[0]
@@ -766,10 +778,6 @@ def _parse_gc_jobs(
     )
 
     headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        ),
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": (
             "fr-CA,fr;q=0.9,en;q=0.8" if lang == "fr" else "en-CA,en;q=0.9,fr;q=0.8"
@@ -1097,7 +1105,6 @@ def parse_job_url(
 
     # 2. If not matched, fetch URL (following redirects) to handle vanity URLs or generic pages
     headers = {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
     }
     try:
