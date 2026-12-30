@@ -45,11 +45,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scraper.boards.base import USER_AGENT
+
 CONFIG_PATH = REPO_ROOT / "config.json"
 SP500_PATH = REPO_ROOT / "sp500_constituents.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": USER_AGENT,
     "Accept": "application/json, text/plain, */*",
 }
 

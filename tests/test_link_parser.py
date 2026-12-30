@@ -537,6 +537,20 @@ def test_parse_gc_jobs_transition_poster(tmp_config: Path) -> None:
 
 
 @responses.activate
+def test_gc_jobs_link_is_not_read_while_off(tmp_config: Path) -> None:
+    data = json.loads(tmp_config.read_text(encoding="utf-8"))
+    for entry in data["companies"]:
+        if entry["board"] == "gc_jobs":
+            entry["disabled"] = "off pending permission"
+    tmp_config.write_text(json.dumps(data), encoding="utf-8")
+
+    url = "https://emploisfp-psjobs.cfp-psc.gc.ca/psrs-srfp/applicant/page1800?poster=2462749"
+    with pytest.raises(JobParseError, match="not read automatically"):
+        parse_job_url(url, config_path=tmp_config)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
 def test_parse_generic_html_transition(tmp_config: Path) -> None:
     generic_url = "https://portal.example.gov/redirect?req=123"
     trans_html = """

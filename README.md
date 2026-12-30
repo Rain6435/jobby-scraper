@@ -185,7 +185,7 @@ erDiagram
 | **GovernmentJobs** | `governmentjobs` | `agency` (slug) | Yes (`pubDate` RSS) | List-only |
 | **USAJobs** | `usajobs` | API Key in `.env` | Yes | List-only |
 | **ReliefWeb** | `reliefweb` | N/A | Yes (`date.created`) | List-only |
-| **GC Jobs (Canada)**| `gc_jobs` | `department`, `location` | Yes | List-only |
+| **GC Jobs (Canada)**| `gc_jobs` | `department`, `location` | Yes | Off pending permission |
 | **Québec Emploi** | `quebec_emploi` | `region`, `query` | Yes | List-only |
 | **Bloomberg / Avature**| `bloomberg` | `url`, `query` | Yes | List-only |
 | **Climatebase** | `climatebase` | `keywords` | Yes | List-only |

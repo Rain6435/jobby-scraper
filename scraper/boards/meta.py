@@ -77,16 +77,9 @@ class MetaScraper(BaseScraper):
         session = make_session()
         session.headers.update(
             {
-                "User-Agent": (
-                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                ),
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Referer": "https://www.metacareers.com/jobs/",
                 "Origin": "https://www.metacareers.com",
-                "Sec-Fetch-Site": "same-origin",
-                "Sec-Fetch-Mode": "cors",
-                "Sec-Fetch-Dest": "empty",
                 "x-fb-friendly-name": "CareersJobSearchResultsV2DataQuery",
                 "x-asbd-id": "359341",
                 "x-fb-lsd": LSD_TOKEN,

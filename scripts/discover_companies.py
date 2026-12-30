@@ -40,11 +40,12 @@ if str(REPO_ROOT) not in sys.path:
 import requests
 from requests.adapters import HTTPAdapter
 
+from scraper.boards.base import USER_AGENT
 from scraper.config_types import CompanyConfig
 
 CONFIG_PATH = REPO_ROOT / "config.json"
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": USER_AGENT,
     "Accept": "application/json, text/plain, */*",
 }
 

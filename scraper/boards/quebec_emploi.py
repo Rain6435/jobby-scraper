@@ -187,7 +187,6 @@ class QuebecEmploiScraper(BaseScraper):
         accept_lang = "fr-CA,fr;q=0.9,en;q=0.8" if lang == "fr" else "en-CA,en;q=0.9,fr;q=0.8"
         session.headers.update(
             {
-                "User-Agent": "Mozilla/5.0 (compatible; jobby-scraper/1.0)",
                 "Accept": "application/xml, text/xml, text/html;q=0.9, */*;q=0.8",
                 "Accept-Language": accept_lang,
             }

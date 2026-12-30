@@ -2,9 +2,8 @@
 
 Not a per-employer integration — one config entry covers the whole board.
 Confirmed live via `curl`: no CAPTCHA, no bot-detection challenge, though
-it does 403 the bare `python-requests` User-Agent (fixed with the same
-`Mozilla/5.0` header idc_career_centre.py and several other boards already
-use). Backed by the same **WP Job Manager** WordPress plugin/feed shape as
+it does 403 the bare `python-requests` User-Agent; our own JobbyBot one
+(base.USER_AGENT) is accepted. Backed by the same **WP Job Manager** WordPress plugin/feed shape as
 idc_career_centre.py — parsing is shared via wp_job_manager.py:
 
     GET https://www.cip-icu.ca/?feed=job_feed&job_types=consultancy,contract,full-time,internship,part-time,request-for-proposals-rfp,student-co-op-position,temporary
@@ -52,7 +51,7 @@ class CipPlanningScraper(BaseScraper):
 
     def fetch_jobs(self) -> list[Job]:
         session = make_session()
-        session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/rss+xml"})
+        session.headers.update({"Accept": "application/rss+xml"})
         resp = session.get(FEED_URL, timeout=TIMEOUT)
         resp.raise_for_status()
 
