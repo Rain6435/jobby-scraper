@@ -3,15 +3,22 @@ import logging
 import os
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, select
 
 import scraper.main as main_module
-from scraper.boards.base import BaseScraper
+from scraper.boards.base import BaseScraper, RefusedError
 from scraper.config_types import CompanyConfig
-from scraper.db import jobs_table, locations_table, retired_jobs_table, write_jobs
+from scraper.db import (
+    company_failures_table,
+    jobs_table,
+    locations_table,
+    retired_jobs_table,
+    write_jobs,
+)
 from scraper.models import Job
 
 
@@ -1289,6 +1296,90 @@ def test_disabled_and_refused_postings_are_retired_not_deleted(
     assert set(kept) == {"gone:1", "government-of-canada:1"}
     assert kept["gone:1"].description == "kept text"
     assert kept["gone:1"].locations == '["Paris, France", "Remote"]'
+
+
+class FailingScraper(StubScraper):
+    """Fails for a company with no queued jobs entry."""
+
+    def fetch_jobs(self) -> list[Job]:
+        if self.company["name"] not in jobs_by_company_state:
+            raise RefusedError("refused")
+        return super().fetch_jobs()
+
+
+def failures(db_url: str) -> dict[str, int]:
+    with create_engine(db_url).connect() as conn:
+        return {r.company: r.failures for r in conn.execute(select(company_failures_table))}
+
+
+def age_failures(db_url: str, by: timedelta) -> None:
+    since = (datetime.now(UTC) - by).isoformat(timespec="seconds")
+    with create_engine(db_url).begin() as conn:
+        conn.execute(company_failures_table.update().values(failing_since=since))
+
+
+def setup_unreadable(tmp_path: Path, runs: int) -> tuple[str, main_module.RunDeps]:
+    """Two companies stored, then Gone refuses us for `runs` runs."""
+    gone = job("Gone", "gone:1", posted_days=2)
+    db_url, deps = setup_run(
+        tmp_path,
+        companies=[{"name": n, "board": "stub"} for n in ("Acme", "Gone")],
+        jobs_by_company={"Acme": [job("Acme", "acme:1")], "Gone": [gone]},
+    )
+    deps.scrapers = {"stub": FailingScraper}
+    assert main_module.run(database=db_url, deps=deps) == 0
+    del jobs_by_company_state["Gone"]
+    for _ in range(runs):
+        assert main_module.run(database=db_url, deps=deps) == 0
+    return db_url, deps
+
+
+@pytest.mark.parametrize("shard_size", [None, 1])
+def test_unreadable_company_is_closed_then_restored(tmp_path: Path, shard_size: int | None) -> None:
+    db_url, deps = setup_unreadable(tmp_path, runs=5)
+    assert failures(db_url) == {"Gone": 5}
+    with create_engine(db_url).begin() as conn:
+        conn.execute(
+            jobs_table.update()
+            .where(jobs_table.c.id == "gone:1")
+            .values(first_seen="2026-01-05T00:00:00+00:00", role_summary="kept")
+        )
+    before = db_first_seen_and_posted_date(db_url, "gone:1")
+
+    age_failures(db_url, timedelta(days=4))
+    # A batch holding only the refused company reports failure, as before.
+    code = 0 if shard_size is None else 1
+    assert main_module.run(database=db_url, deps=deps, shard_size=shard_size) == code
+    assert db_job_ids(db_url) == {"acme:1"}
+
+    jobs_by_company_state["Gone"] = [job("Gone", "gone:1", posted_days=0)]
+    assert main_module.run(database=db_url, deps=deps, shard_size=shard_size) == 0
+    assert db_job_ids(db_url) == {"acme:1", "gone:1"}
+    assert db_first_seen_and_posted_date(db_url, "gone:1") == before
+    assert db_role_summary(db_url, "gone:1") == "kept"
+    assert failures(db_url) == {}
+    with create_engine(db_url).connect() as conn:
+        row = conn.execute(select(jobs_table).where(jobs_table.c.id == "gone:1")).one()
+        assert not row.is_new
+        assert not conn.execute(select(retired_jobs_table)).all()
+
+
+@pytest.mark.parametrize(("runs", "age"), [(5, timedelta(days=2)), (2, timedelta(days=9))])
+def test_recent_or_rarely_seen_failures_keep_jobs_listed(
+    tmp_path: Path, runs: int, age: timedelta
+) -> None:
+    db_url, deps = setup_unreadable(tmp_path, runs=runs)
+    age_failures(db_url, age)
+    assert main_module.run(database=db_url, deps=deps) == 0
+    assert db_job_ids(db_url) == {"acme:1", "gone:1"}
+
+
+def test_run_that_reads_nothing_counts_against_nobody(tmp_path: Path) -> None:
+    db_url, deps = setup_unreadable(tmp_path, runs=1)
+    jobs_by_company_state.clear()
+    assert main_module.run(database=db_url, deps=deps) == 1
+    assert failures(db_url) == {"Gone": 1}
+    assert db_job_ids(db_url) == {"acme:1", "gone:1"}
 
 
 def test_run_writes_nothing_if_retiring_fails(tmp_path: Path) -> None:

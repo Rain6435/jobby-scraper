@@ -51,6 +51,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from itertools import batched
+from typing import NamedTuple
 
 from sqlalchemy import (
     Boolean,
@@ -223,6 +224,17 @@ retired_jobs_table = Table(
     Column("role_summary", Text, nullable=False),
     Column("locations", Text, nullable=False),  # JSON list, in posting order
     Column("retired_at", String, nullable=False),
+)
+
+# Companies whose board could not be read, from the first failed run until one
+# succeeds again (the row is then deleted). See unreadable_companies().
+company_failures_table = Table(
+    "company_failures",
+    metadata,
+    Column("company", String, primary_key=True),
+    Column("failing_since", String, nullable=False),
+    Column("last_failed_at", String, nullable=False),
+    Column("failures", Integer, nullable=False),
 )
 
 
@@ -966,6 +978,101 @@ def retire_jobs(database_url: str, boards: set[tuple[str, str]], sources: set[st
     except Exception:
         log.exception("Could not retire postings in %s", _redacted(database_url))
         return False
+
+
+def record_company_outcomes(
+    database_url: str, readable: set[str], failed: set[str], configured: set[str]
+) -> None:
+    """Remember since when each failed company has been unreadable, and forget
+    those that were read or are no longer scraped. Best effort: a lost update
+    only delays closing or clearing by one run."""
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    t = company_failures_table
+    try:
+        with get_engine(database_url).begin() as conn:
+            known = {str(name) for name in conn.execute(select(t.c.company)).scalars()}
+            for name in sorted((known & readable) | (known - configured)):
+                conn.execute(t.delete().where(t.c.company == name))
+            for name in sorted(known & failed):
+                conn.execute(
+                    t.update()
+                    .where(t.c.company == name)
+                    .values(last_failed_at=now, failures=t.c.failures + 1)
+                )
+            fresh = sorted(failed - known)
+            if fresh:
+                conn.execute(
+                    t.insert(),
+                    [
+                        {"company": n, "failing_since": now, "last_failed_at": now, "failures": 1}
+                        for n in fresh
+                    ],
+                )
+    except Exception:
+        log.exception("Could not record unreadable companies in %s", _redacted(database_url))
+
+
+def unreadable_companies(database_url: str, older_than: timedelta, min_failures: int) -> set[str]:
+    """Companies that failed in every run for at least `older_than`.
+
+    min_failures guards against a long gap between runs: two failures a week
+    apart are not a week of failures.
+    """
+    cutoff = (datetime.now(UTC) - older_than).isoformat(timespec="seconds")
+    t = company_failures_table
+    try:
+        with get_engine(database_url).connect() as conn:
+            rows = conn.execute(
+                select(t.c.company).where(t.c.failing_since <= cutoff, t.c.failures >= min_failures)
+            ).scalars()
+            return {str(name) for name in rows}
+    except Exception:
+        log.exception("Could not read unreadable companies from %s", _redacted(database_url))
+        return set()
+
+
+class RetiredJob(NamedTuple):
+    first_seen: str
+    posted_date: str | None
+    role_summary: str
+
+
+def load_retired(database_url: str, job_ids: Iterable[str]) -> dict[str, RetiredJob]:
+    """What a returning posting had before it was retired, by job id."""
+    ids = list(job_ids)
+    t = retired_jobs_table
+    found: dict[str, RetiredJob] = {}
+    try:
+        with get_engine(database_url).connect() as conn:
+            for start in range(0, len(ids), _WRITE_CHUNK_SIZE):
+                chunk = ids[start : start + _WRITE_CHUNK_SIZE]
+                for row in conn.execute(
+                    select(t.c.id, t.c.first_seen, t.c.posted_date, t.c.role_summary).where(
+                        t.c.id.in_(chunk)
+                    )
+                ).mappings():
+                    posted = row["posted_date"]
+                    found[str(row["id"])] = RetiredJob(
+                        first_seen=str(row["first_seen"]),
+                        posted_date=str(posted) if posted else None,
+                        role_summary=str(row["role_summary"]),
+                    )
+    except Exception:
+        log.exception("Could not read retired postings from %s", _redacted(database_url))
+    return found
+
+
+def forget_retired(database_url: str, job_ids: Iterable[str]) -> None:
+    """Drop the retired copy of postings that are back in `jobs`. Best effort:
+    a leftover copy is replaced the next time the posting is retired."""
+    ids = list(job_ids)
+    try:
+        with get_engine(database_url).begin() as conn:
+            for start in range(0, len(ids), _WRITE_CHUNK_SIZE):
+                chunk = ids[start : start + _WRITE_CHUNK_SIZE]
+                conn.execute(retired_jobs_table.delete().where(retired_jobs_table.c.id.in_(chunk)))
+    except Exception:
+        log.exception("Could not clear retired copies in %s", _redacted(database_url))
 
 
 def update_role_summary(database_url: str, job_id: str, role_summary: str) -> bool:
