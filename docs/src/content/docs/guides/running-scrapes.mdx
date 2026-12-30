@@ -57,7 +57,7 @@ python -m scraper.main --database "sqlite:///jobs.db" --concurrency 32
 python -m scraper.main --database "sqlite:///jobs.db" --per-company-timeout 60
 ```
 
-A company still scraping after this many seconds (default 120) has a fresh attempt queued behind it so it cannot stall the batch. The stuck attempt is not killed, because Python cannot safely interrupt a thread inside a network call; its eventual result is discarded. A company that stalls twice in a row counts as failed for the run, and its previous jobs are carried forward. Pass `0` to disable the timeout.
+A company still scraping after this many seconds (default 900) has a fresh attempt queued behind it so it cannot stall the batch. The stuck attempt is not killed, because Python cannot safely interrupt a thread inside a network call; its eventual result is discarded. A company that stalls twice in a row counts as failed for the run, and its previous jobs are carried forward. Pass `0` to disable the timeout.
 
 ### Sharding
 

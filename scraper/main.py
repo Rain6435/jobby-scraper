@@ -36,7 +36,7 @@ Usage:
     python -m scraper.main --database "sqlite:///jobs.db" --per-company-timeout 60
                                                       # requeue any company still scraping
                                                       # after 60s instead of blocking on it
-                                                      # (on by default at 120s)
+                                                      # (on by default at 900s)
 
 Env (also loadable from a .env file in the repo root — see .env.example):
     ANTHROPIC_API_KEY    optional — used only by the separate `python -m
@@ -106,11 +106,12 @@ DEFAULT_CONCURRENCY = 16
 # can't be forcibly interrupted from outside, so a stalled scrape_one()
 # keeps occupying its worker slot regardless — this timeout only stops it
 # from blocking the REST of the batch. See _scrape_companies' docstring.
-# IBM's own ~2000-job scrape took ~22s in a live smoke test; most boards
-# are far smaller, so 120s gives real slow-but-fine companies (large
-# Workday tenants doing a detail GET per posting) headroom without letting
-# one genuinely stuck host hold up an entire shard.
-DEFAULT_PER_COMPANY_TIMEOUT_S = 120
+# Measured on production in December 2026 (one CPU, 16 workers): 17,386
+# successful scrapes, 780 over 120s, 14 over 600s, none over 900s. At the
+# former 120s, 46 large companies were downloaded twice and thrown away in
+# many runs although every one of them did finish. A dead host doesn't need
+# this limit: each request has its own timeout and capped retries.
+DEFAULT_PER_COMPANY_TIMEOUT_S = 900
 
 # A company that stalls twice in a row is treated as failed rather than
 # requeued a third time — an unbounded requeue loop against a company
